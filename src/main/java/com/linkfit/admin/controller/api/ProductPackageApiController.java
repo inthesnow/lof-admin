@@ -47,7 +47,7 @@ public class ProductPackageApiController {
             return ApiResponse.error("상품명을 입력해주세요.");
         }
         if (!hasAnyComponent(pkg)) {
-            return ApiResponse.error("이용권/PT/락커/운동복 중 하나 이상 구성해야 합니다.");
+            return ApiResponse.error("이용권/PT/락커/운동복/GX 중 하나 이상 구성해야 합니다.");
         }
         return ApiResponse.ok(packageService.save(pkg, principal.getGymId()));
     }
@@ -57,13 +57,14 @@ public class ProductPackageApiController {
                                                @AuthenticationPrincipal CrmUserDetails principal) {
         log.info("[ProductPackage] PUT /api/product-packages/{id} - id={}", id);
         if (!hasAnyComponent(pkg)) {
-            return ApiResponse.error("이용권/PT/락커/운동복 중 하나 이상 구성해야 합니다.");
+            return ApiResponse.error("이용권/PT/락커/운동복/GX 중 하나 이상 구성해야 합니다.");
         }
         return ApiResponse.ok(packageService.update(id, pkg, principal.getGymId()));
     }
 
     private boolean hasAnyComponent(ProductPackage pkg) {
-        return pkg.isMembershipEnabled() || pkg.isPtEnabled() || pkg.isLockerEnabled() || pkg.isUniformEnabled();
+        return pkg.isMembershipEnabled() || pkg.isPtEnabled() || pkg.isLockerEnabled()
+                || pkg.isUniformEnabled() || pkg.isGxEnabled();
     }
 
     @DeleteMapping("/{id}")
