@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ConsultService {
-    List<Consult> findAll(String type, int page, int size, Long gymId);
-    long count(String type, Long gymId);
+    List<Consult> findAll(String type, String yearMonth, int page, int size, Long gymId);
+    long count(String type, String yearMonth, Long gymId);
     Optional<Consult> findById(Long id, Long gymId);
     Consult saveNew(Consult consult, Long gymId);
     Consult saveExisting(Consult consult, Long gymId);

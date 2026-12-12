@@ -473,7 +473,6 @@
                 </div>
                 <div id="dmProdList"><div style="color:var(--text-muted);font-size:13px">로딩 중...</div></div>
                 <div class="dm-foot">
-                    <button class="btn btn-secondary" onclick="switchDetailTab('ticket')">결제링크 전송하기</button>
                     <button class="btn btn-primary"   onclick="switchDetailTab('ms')">상품 배정하기</button>
                 </div>
             </div>
@@ -533,7 +532,7 @@
             <!-- 이용권 -->
             <div class="detail-pane" id="dpane-ms" style="display:none">
                 <div>
-                    <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px">구매 상품 구매</div>
+                    <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px">상품구매</div>
                     <div class="form-grid">
                         <div class="form-group full">
                             <label class="form-label">상품 *</label>
@@ -578,7 +577,7 @@
                         </div>
                     </div>
                     <div style="margin-top:12px;text-align:right">
-                        <button class="btn btn-primary" onclick="addMembership()">구매 상품 구매</button>
+                        <button class="btn btn-primary" id="msSubmitBtn" onclick="addMembership()">상품구매</button>
                     </div>
                 </div>
                 <div style="border-top:1px solid var(--border);padding-top:16px;margin-top:20px">
@@ -1453,7 +1452,7 @@ async function loadMembershipList() {
     renderProdCards();
 }
 
-// 이용권 탭: 등록 폼(개별 상품 부여 / 구매 상품 구매)에 필요한 데이터 로드 + 초기화
+// 이용권 탭: 등록 폼(개별 상품 부여 / 상품구매)에 필요한 데이터 로드 + 초기화
 async function loadMembershipForm() {
     await loadProductCatalog();
     renderProductSelect();
@@ -1943,20 +1942,59 @@ async function addMembership() {
     const body = { packageId: parseInt(selectedId), startDate, price, discountAmount, paidAmount, paymentMethod, memo };
 
     const selectedPackage = productCatalog.find(x => String(x.id) === selectedId);
+    let lockerLabel = null;
     if (selectedPackage && selectedPackage.lockerEnabled) {
-        const lockerId = document.getElementById('msLockerId').value;
+        const lockerSel = document.getElementById('msLockerId');
+        const lockerId = lockerSel.value;
         if (!lockerId) { alert('이 상품에는 락커가 포함되어 있습니다. 배정할 라커를 선택해주세요.'); return; }
         body.lockerId = parseInt(lockerId, 10);
+        lockerLabel = lockerSel.options[lockerSel.selectedIndex]?.text || null;
     }
 
-    const res  = await fetch(`/api/members/${detailMemberId}/memberships`, {
-        method: 'POST', headers: csrfHeaders(), body: JSON.stringify(body)
-    });
-    const json = await res.json();
-    if (!res.ok || (json && json.success === false)) { alert((json && json.message) || '이용권 등록에 실패했습니다.'); return; }
-    await loadMembershipList();
-    await refreshDetailMemberData();
-    loadMembers();
+    // 금액·할인·납부액을 다루는 화면이라 오등록 시 되돌리기가 번거롭다.
+    // 실제 등록 직전에 무엇이 저장되는지 한 번 더 보여주고 확인을 받는다.
+    if (!confirmPurchase({
+            productName: selectedPackage ? selectedPackage.name : '',
+            price, discountAmount, paidAmount, startDate,
+            paymentMethod, lockerLabel })) {
+        return;
+    }
+
+    // 연속 클릭으로 같은 상품이 두 번 등록되는 것을 막는다.
+    const buyBtn = document.getElementById('msSubmitBtn');
+    if (buyBtn) { buyBtn.disabled = true; buyBtn.textContent = '처리 중...'; }
+    try {
+        const res  = await fetch(`/api/members/${detailMemberId}/memberships`, {
+            method: 'POST', headers: csrfHeaders(), body: JSON.stringify(body)
+        });
+        const json = await res.json();
+        if (!res.ok || (json && json.success === false)) { alert((json && json.message) || '이용권 등록에 실패했습니다.'); return; }
+        await loadMembershipList();
+        await refreshDetailMemberData();
+        loadMembers();
+    } finally {
+        if (buyBtn) { buyBtn.disabled = false; buyBtn.textContent = '상품구매'; }
+    }
+}
+
+// 상품구매 최종 확인. 저장될 값을 그대로 요약해 보여주고, 미납이 생기면 함께 경고한다.
+function confirmPurchase(d) {
+    const won = n => (n || 0).toLocaleString('ko-KR') + '원';
+    const unpaid = (d.price || 0) - (d.discountAmount || 0) - (d.paidAmount || 0);
+    const lines = [
+        '상품을 구매 처리할까요?',
+        '',
+        `회원     ${detailMemberData?.name || detailMemberId}`,
+        `상품     ${d.productName}`,
+        `금액     ${won(d.price)}`,
+        `할인     -${won(d.discountAmount)}`,
+        `납부액   ${won(d.paidAmount)}`,
+    ];
+    if (unpaid > 0) lines.push(`미납금   ${won(unpaid)}  ← 미납으로 기록됩니다`);
+    lines.push(`시작일   ${d.startDate}`);
+    if (d.paymentMethod) lines.push(`결제수단 ${d.paymentMethod}`);
+    if (d.lockerLabel)   lines.push(`라커     ${d.lockerLabel}`);
+    return confirm(lines.join('\n'));
 }
 
 // ── 티켓 ─────────────────────────────────────────────────────

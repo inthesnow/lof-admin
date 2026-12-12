@@ -18,13 +18,13 @@ public class MyBatisConsultService implements ConsultService {
     }
 
     @Override
-    public List<Consult> findAll(String type, int page, int size, Long gymId) {
-        return consultMapper.findAll(type, page * size, size, gymId);
+    public List<Consult> findAll(String type, String yearMonth, int page, int size, Long gymId) {
+        return consultMapper.findAll(type, yearMonth, page * size, size, gymId);
     }
 
     @Override
-    public long count(String type, Long gymId) {
-        return consultMapper.count(type, gymId);
+    public long count(String type, String yearMonth, Long gymId) {
+        return consultMapper.count(type, yearMonth, gymId);
     }
 
     @Override

@@ -29,11 +29,16 @@
     </header>
 
     <div class="search-bar">
-        <select class="filter-select" id="typeFilter" onchange="loadConsults()">
+        <select class="filter-select" id="typeFilter" onchange="goFirstPage()">
             <option value="">전체</option>
             <option value="NEW">신규 상담</option>
             <option value="EXISTING">기존 회원 상담</option>
         </select>
+        <!-- 월별 필터. 기본값은 이번 달이며, '전체 기간' 버튼으로 해제할 수 있다.
+             기준은 상담일(consult_date) — 상단 통계(countStats)의 monthly와 같은 기준이다. -->
+        <input type="month" class="filter-select" id="monthFilter" onchange="goFirstPage()"
+               style="min-width:150px">
+        <button class="btn btn-secondary" id="monthClearBtn" onclick="clearMonthFilter()">전체 기간</button>
     </div>
 
     <div class="table-wrap">
@@ -154,9 +159,23 @@ const resultLabel = { REGISTERED: '등록 완료', PENDING: '미결정', NO_SHOW
 const resultBadge = { REGISTERED: 'badge-active', PENDING: 'badge-pending', NO_SHOW: 'badge-expired' };
 const genderLabel = { M: '남성', F: '여성' };
 
+// 필터를 바꾸면 보던 페이지 번호가 남아 "결과는 있는데 빈 목록"으로 보일 수 있어
+// 항상 첫 페이지부터 다시 조회한다.
+function goFirstPage() {
+    currentPage = 0;
+    loadConsults();
+}
+
+function clearMonthFilter() {
+    document.getElementById('monthFilter').value = '';
+    goFirstPage();
+}
+
 async function loadConsults() {
-    const type = document.getElementById('typeFilter').value;
-    const res = await fetch(`/api/consults?type=${type}&page=${currentPage}&size=${pageSize}`);
+    const type      = document.getElementById('typeFilter').value;
+    const yearMonth = document.getElementById('monthFilter').value;   // '' = 전체 기간
+    const params = new URLSearchParams({ type, yearMonth, page: currentPage, size: pageSize });
+    const res = await fetch(`/api/consults?${params}`);
     const json = await res.json();
     renderTable(json.data.consults, json.data.total);
 }
@@ -221,6 +240,14 @@ function closeSidebar() {
     document.querySelector('.sidebar').classList.remove('open');
     document.getElementById('sidebarOverlay').classList.remove('open');
 }
+
+// 기본값은 이번 달 — 상담 화면을 열면 당월 건부터 보는 것이 자연스럽다.
+// 과거 전체를 보려면 '전체 기간' 버튼을 누르면 된다.
+(function initMonthFilter() {
+    const now = new Date();
+    document.getElementById('monthFilter').value =
+        `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+})();
 
 loadConsults();
 </script>

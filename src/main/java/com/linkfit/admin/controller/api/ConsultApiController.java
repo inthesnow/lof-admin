@@ -27,14 +27,15 @@ public class ConsultApiController {
     @GetMapping
     public ApiResponse<Map<String, Object>> list(
             @RequestParam(defaultValue = "") String type,
+            @RequestParam(defaultValue = "") String yearMonth,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @AuthenticationPrincipal CrmUserDetails principal) {
-        log.info("[Consult] GET /api/consults - type={}, page={}", type, page);
+        log.info("[Consult] GET /api/consults - type={}, yearMonth={}, page={}", type, yearMonth, page);
         Long gymId = principal.getGymId();
         return ApiResponse.ok(Map.of(
-            "consults", consultService.findAll(type, page, size, gymId),
-            "total", consultService.count(type, gymId)
+            "consults", consultService.findAll(type, yearMonth, page, size, gymId),
+            "total", consultService.count(type, yearMonth, gymId)
         ));
     }
 

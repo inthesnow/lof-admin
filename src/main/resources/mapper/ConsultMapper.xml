@@ -18,10 +18,15 @@
         <result property="staffName"   column="staff_name"/>
     </resultMap>
 
+    <!-- yearMonth('YYYY-MM')가 오면 그 달의 상담만. countStats의 monthly 분기와 같은
+         기준(consult_date, 상담일)을 쓴다 — 목록과 통계 숫자가 어긋나지 않게 하기 위함. -->
     <select id="findAll" resultMap="consultResultMap">
         SELECT * FROM consult
         WHERE gym_id = #{gymId}
         <if test="type != null and type != ''">AND type=#{type}</if>
+        <if test="yearMonth != null and yearMonth != ''">
+            AND DATE_FORMAT(consult_date, '%Y-%m') = #{yearMonth}
+        </if>
         ORDER BY consult_date DESC, id DESC
         LIMIT #{size} OFFSET #{offset}
     </select>
@@ -30,6 +35,9 @@
         SELECT COUNT(*) FROM consult
         WHERE gym_id = #{gymId}
         <if test="type != null and type != ''">AND type=#{type}</if>
+        <if test="yearMonth != null and yearMonth != ''">
+            AND DATE_FORMAT(consult_date, '%Y-%m') = #{yearMonth}
+        </if>
     </select>
 
     <select id="findById" resultMap="consultResultMap">

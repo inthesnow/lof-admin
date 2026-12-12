@@ -10,9 +10,10 @@ import java.util.Optional;
 
 @Mapper
 public interface ConsultMapper {
-    List<Consult> findAll(@Param("type") String type, @Param("offset") int offset, @Param("size") int size,
+    List<Consult> findAll(@Param("type") String type, @Param("yearMonth") String yearMonth,
+                           @Param("offset") int offset, @Param("size") int size,
                           @Param("gymId") Long gymId);
-    long count(@Param("type") String type, @Param("gymId") Long gymId);
+    long count(@Param("type") String type, @Param("yearMonth") String yearMonth, @Param("gymId") Long gymId);
     Optional<Consult> findById(@Param("id") Long id, @Param("gymId") Long gymId);
     void insert(@Param("consult") Consult consult, @Param("gymId") Long gymId);
     void update(@Param("consult") Consult consult, @Param("gymId") Long gymId);
