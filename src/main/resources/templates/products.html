@@ -103,6 +103,15 @@
                                 일 <input type="number" class="form-input" id="cUniformDays" min="0" placeholder="0" disabled>
                             </span>
                         </label>
+                        <!-- GX(그룹수업) — 락커/운동복과 같은 기간제. 횟수제가 아니다. -->
+                        <label class="pkg-component-row">
+                            <input type="checkbox" id="cGxEnabled" onchange="toggleComponent('Gx')">
+                            <span class="pkg-component-name">GX</span>
+                            <span class="pkg-component-fields">
+                                개월 <input type="number" class="form-input" id="cGxMonths" min="0" placeholder="1" disabled>
+                                일 <input type="number" class="form-input" id="cGxDays" min="0" placeholder="0" disabled>
+                            </span>
+                        </label>
                     </div>
                 </div>
 
@@ -205,7 +214,7 @@ function renderTable(list) {
 }
 
 function resetComponentInputs() {
-    ['Membership','Pt','Locker','Uniform'].forEach(key => {
+    ['Membership','Pt','Locker','Uniform','Gx'].forEach(key => {
         document.getElementById('c' + key + 'Enabled').checked = false;
         document.querySelectorAll(`[id^="c${key}"]:not([id$="Enabled"])`).forEach(el => { el.value = ''; el.disabled = true; });
     });
@@ -258,6 +267,13 @@ async function editProduct(id) {
         document.getElementById('cUniformMonths').value = p.uniformDurationMonths || '';
         document.getElementById('cUniformDays').value = p.uniformDurationDays || '';
     }
+    if (p.gxEnabled) {
+        document.getElementById('cGxEnabled').checked = true;
+        document.getElementById('cGxMonths').disabled = false;
+        document.getElementById('cGxDays').disabled = false;
+        document.getElementById('cGxMonths').value = p.gxDurationMonths || '';
+        document.getElementById('cGxDays').value = p.gxDurationDays || '';
+    }
     document.getElementById('productModal').classList.add('open');
 }
 
@@ -271,6 +287,7 @@ async function saveProduct() {
     const ptEnabled          = document.getElementById('cPtEnabled').checked;
     const lockerEnabled      = document.getElementById('cLockerEnabled').checked;
     const uniformEnabled     = document.getElementById('cUniformEnabled').checked;
+    const gxEnabled          = document.getElementById('cGxEnabled').checked;
     if (!membershipEnabled && !ptEnabled && !lockerEnabled && !uniformEnabled) {
         alert('이용권/PT/락커/운동복 중 하나 이상 선택해주세요.');
         return;
@@ -285,6 +302,9 @@ async function saveProduct() {
     }
     if (lockerEnabled && !(parseInt(document.getElementById('cLockerMonths').value) || 0) && !(parseInt(document.getElementById('cLockerDays').value) || 0)) {
         zeroDurationParts.push('락커');
+    }
+    if (gxEnabled && !(parseInt(document.getElementById('cGxMonths').value) || 0) && !(parseInt(document.getElementById('cGxDays').value) || 0)) {
+        alert('GX 기간(개월 또는 일)을 입력해주세요.'); return;
     }
     if (uniformEnabled && !(parseInt(document.getElementById('cUniformMonths').value) || 0) && !(parseInt(document.getElementById('cUniformDays').value) || 0)) {
         zeroDurationParts.push('운동복');
@@ -310,6 +330,9 @@ async function saveProduct() {
         uniformEnabled,
         uniformDurationMonths: uniformEnabled ? (parseInt(document.getElementById('cUniformMonths').value) || 0) : null,
         uniformDurationDays: uniformEnabled ? (parseInt(document.getElementById('cUniformDays').value) || 0) : null,
+        gxEnabled,
+        gxDurationMonths: gxEnabled ? (parseInt(document.getElementById('cGxMonths').value) || 0) : null,
+        gxDurationDays: gxEnabled ? (parseInt(document.getElementById('cGxDays').value) || 0) : null,
     };
     const url    = editingId ? `/api/product-packages/${editingId}` : '/api/product-packages';
     const method = editingId ? 'PUT' : 'POST';

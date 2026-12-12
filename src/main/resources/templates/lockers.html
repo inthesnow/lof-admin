@@ -75,17 +75,42 @@
             <div class="form-grid">
                 <div class="form-group">
                     <label class="form-label">가로 *</label>
-                    <input type="number" class="form-input" id="layoutCols" min="1" placeholder="예: 12">
+                    <input type="number" class="form-input" id="layoutCols" min="1" placeholder="예: 12" oninput="renderNumberingPreview()">
                 </div>
                 <div class="form-group">
                     <label class="form-label">세로 * <span style="color:var(--text-muted);font-size:11px">(최대 10)</span></label>
-                    <input type="number" class="form-input" id="layoutRows" min="1" max="10" placeholder="예: 8">
+                    <input type="number" class="form-input" id="layoutRows" min="1" max="10" placeholder="예: 8" oninput="renderNumberingPreview()">
                 </div>
             </div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:4px">
-                라커 번호는 1번부터 가로×세로 배치 순서로 자동 생성됩니다.<br>
+            <!-- 번호 자동부여 방향 — 구역을 새로 만들 때만 정할 수 있다.
+                 이미 만든 구역의 방향을 바꾸면 번호와 실물 라커 위치가 어긋나므로
+                 수정 모드에서는 숨긴다(saveLayout에서 PUT에 담지도 않음). -->
+            <div class="form-grid" id="numberingGroup">
+                <div class="form-group">
+                    <label class="form-label">번호 부여 방향</label>
+                    <select class="form-select" id="numberingAxis" onchange="renderNumberingPreview()">
+                        <option value="ROW">가로 — 한 줄을 끝까지 채우고 다음 줄</option>
+                        <option value="COL">세로 — 한 칸씩 아래로 채우고 다음 칸</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">시작 위치</label>
+                    <select class="form-select" id="numberingDirection" onchange="renderNumberingPreview()">
+                        <option value="LEFT">왼쪽부터</option>
+                        <option value="RIGHT">오른쪽부터</option>
+                    </select>
+                </div>
+            </div>
+            <div id="numberingPreviewWrap" style="font-size:12px;color:var(--text-muted);margin-top:4px">
+                <div style="margin-bottom:6px">번호 부여 미리보기</div>
+                <div id="numberingPreview" style="font-family:monospace;line-height:1.7;color:var(--text-secondary)"></div>
+            </div>
+            <div style="font-size:12px;color:var(--text-muted);margin-top:8px">
+                라커 번호는 1번부터 위에서 선택한 순서로 자동 생성됩니다.<br>
                 세로는 최대 10칸까지 설정할 수 있습니다.<br>
-                이미 생성된 라커보다 적은 개수로는 줄일 수 없습니다.
+                이미 생성된 라커보다 적은 개수로는 줄일 수 없습니다.<br>
+                <b>번호 부여 방향은 구역을 만들 때만 정할 수 있습니다</b> — 나중에 바꾸면
+                이미 배정된 라커의 번호와 실제 자리가 어긋납니다.
             </div>
             <div id="layoutError" style="color:var(--error);font-size:12px;margin-top:8px;display:none"></div>
         </div>
@@ -186,6 +211,35 @@ let rowPage = 0;
 let colPage = 0;
 let layoutRowsCount = 0;
 let layoutColsCount = 0;
+let layoutAxis = 'ROW';
+let layoutDirection = 'LEFT';
+
+// 번호 n(1부터)이 놓일 격자 위치. 서버 LockerZone.positionOf()와 **같은 규칙**이어야 한다
+// — 한쪽만 고치면 번호와 실제 자리가 어긋난다.
+function lockerPositionOf(n, rows, cols, axis, direction) {
+    const idx = n - 1;
+    let row, col;
+    if (axis === 'COL') { row = idx % rows; col = Math.floor(idx / rows); }
+    else                { row = Math.floor(idx / cols); col = idx % cols; }
+    if (direction === 'RIGHT') col = cols - 1 - col;
+    return { row, col };
+}
+
+// 생성 모달의 방향 선택에 따라 실제 번호가 어떻게 매겨지는지 작은 격자로 보여준다.
+function renderNumberingPreview() {
+    const el = document.getElementById('numberingPreview');
+    if (!el) return;
+    const axis = document.getElementById('numberingAxis').value;
+    const dir  = document.getElementById('numberingDirection').value;
+    const rows = Math.min(parseInt(document.getElementById('layoutRows').value) || 3, 3);
+    const cols = Math.min(parseInt(document.getElementById('layoutCols').value) || 4, 4);
+    const grid = Array.from({ length: rows }, () => Array(cols).fill('·'));
+    for (let n = 1; n <= rows * cols; n++) {
+        const { row, col } = lockerPositionOf(n, rows, cols, axis, dir);
+        if (grid[row] && grid[row][col] !== undefined) grid[row][col] = String(n).padStart(2, ' ');
+    }
+    el.innerHTML = grid.map(r => r.join('  ')).join('<br>');
+}
 let allLockers = [];
 let lockerByPos = new Map(); // `${row}_${col}` -> locker
 let zones = [];
@@ -253,6 +307,8 @@ async function loadGrid() {
     const occupied = data.occupied || 0;
     layoutRowsCount = data.rowsCount || layoutRowsCount;
     layoutColsCount = data.colsCount || layoutColsCount;
+    layoutAxis      = data.numberingAxis || 'ROW';
+    layoutDirection = data.numberingDirection || 'LEFT';
 
     document.getElementById('kpiTotal').textContent = total;
     document.getElementById('kpiOccupied').textContent = occupied;
@@ -260,9 +316,8 @@ async function loadGrid() {
 
     lockerByPos = new Map();
     allLockers.forEach(l => {
-        const idx = l.lockerNumber - 1;
-        const row = Math.floor(idx / layoutColsCount);
-        const col = idx % layoutColsCount;
+        const { row, col } = lockerPositionOf(
+            l.lockerNumber, layoutRowsCount, layoutColsCount, layoutAxis, layoutDirection);
         lockerByPos.set(row + '_' + col, l);
     });
 
@@ -324,6 +379,12 @@ function openCreateZoneModal() {
     document.getElementById('layoutCols').value  = '';
     document.getElementById('zoneDeleteBtn').style.display = 'none';
     document.getElementById('layoutError').style.display = 'none';
+    // 방향 선택은 생성 때만 노출한다.
+    document.getElementById('numberingGroup').style.display = '';
+    document.getElementById('numberingAxis').value      = 'ROW';
+    document.getElementById('numberingDirection').value = 'LEFT';
+    document.getElementById('numberingPreviewWrap').style.display = '';
+    renderNumberingPreview();
     document.getElementById('layoutModal').classList.add('open');
 }
 
@@ -338,6 +399,9 @@ function openEditZoneModal() {
     document.getElementById('layoutCols').value  = zone.colsCount;
     document.getElementById('zoneDeleteBtn').style.display = '';
     document.getElementById('layoutError').style.display = 'none';
+    // 이미 만든 구역은 방향을 바꿀 수 없다(번호와 실물 위치가 어긋남) — 선택 UI를 숨긴다.
+    document.getElementById('numberingGroup').style.display = 'none';
+    document.getElementById('numberingPreviewWrap').style.display = 'none';
     document.getElementById('layoutModal').classList.add('open');
 }
 
@@ -349,6 +413,11 @@ async function saveLayout() {
     const rowsCount   = parseInt(document.getElementById('layoutRows').value) || 0;
     const colsCount   = parseInt(document.getElementById('layoutCols').value) || 0;
     const body = { name, totalCount, rowsCount, colsCount };
+    // 방향은 생성 시에만 보낸다 — 수정(PUT)에서는 서버가 받지도 않는다.
+    if (!editingZoneId) {
+        body.numberingAxis      = document.getElementById('numberingAxis').value;
+        body.numberingDirection = document.getElementById('numberingDirection').value;
+    }
 
     const res = editingZoneId
         ? await fetch(`/api/lockers/zones/${editingZoneId}`, { method: 'PUT', headers: csrfHeaders(), body: JSON.stringify(body) })

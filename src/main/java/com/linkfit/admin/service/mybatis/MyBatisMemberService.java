@@ -279,7 +279,8 @@ public class MyBatisMemberService implements MemberService {
     // 개별 상품 부여(패키지 없이 이용권/PT/락커/운동복 중 하나만 단독 등록)에서 쓰는 유형별 한글 라벨.
     // 패키지명이 없는 개별 등록은 이 라벨을 매출 화면의 상품명으로 대신 사용한다.
     private static final Map<String, String> INDIVIDUAL_TYPE_LABEL =
-            Map.of("MEMBERSHIP", "이용권", "PT", "PT", "LOCKER", "락커", "ITEM", "운동복");
+            Map.of("MEMBERSHIP", "이용권", "PT", "PT", "LOCKER", "락커", "ITEM", "운동복",
+                   "GROUP", "GX");
 
     @Override
     @Transactional
@@ -330,6 +331,10 @@ public class MyBatisMemberService implements MemberService {
         }
         if (pkg.isUniformEnabled()) {
             components.add(buildComponent("ITEM", start, pkg.getUniformDurationMonths(), pkg.getUniformDurationDays()));
+        }
+        // GX(그룹수업)는 횟수가 아니라 기간제라 락커/운동복과 동일하게 처리한다.
+        if (pkg.isGxEnabled()) {
+            components.add(buildComponent("GROUP", start, pkg.getGxDurationMonths(), pkg.getGxDurationDays()));
         }
         if (components.isEmpty()) {
             throw new IllegalArgumentException("상품에 구성된 항목이 없습니다.");

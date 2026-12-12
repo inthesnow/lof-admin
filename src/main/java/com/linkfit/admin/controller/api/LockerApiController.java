@@ -38,7 +38,8 @@ public class LockerApiController {
         try {
             LockerZone zone = lockerService.createZone(principal.getGymId(),
                     (String) body.get("name"),
-                    intOf(body, "rowsCount"), intOf(body, "colsCount"), intOf(body, "totalCount"));
+                    intOf(body, "rowsCount"), intOf(body, "colsCount"), intOf(body, "totalCount"),
+                    (String) body.get("numberingAxis"), (String) body.get("numberingDirection"));
             return ApiResponse.ok(zone);
         } catch (IllegalArgumentException e) {
             return ApiResponse.error(e.getMessage());

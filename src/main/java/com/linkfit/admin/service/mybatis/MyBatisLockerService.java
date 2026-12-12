@@ -36,17 +36,24 @@ public class MyBatisLockerService implements LockerService {
 
     @Override
     @Transactional
-    public LockerZone createZone(Long gymId, String name, int rowsCount, int colsCount, int totalCount) {
+    public LockerZone createZone(Long gymId, String name, int rowsCount, int colsCount, int totalCount,
+                                  String numberingAxis, String numberingDirection) {
         validateName(name);
         validateLayoutNumbers(rowsCount, colsCount, totalCount);
+        String axis = normalizeAxis(numberingAxis);
+        String direction = normalizeDirection(numberingDirection);
         LockerZone zone = new LockerZone();
         zone.setGymId(gymId);
         zone.setName(name.trim());
         zone.setRowsCount(rowsCount);
         zone.setColsCount(colsCount);
         zone.setTotalCount(totalCount);
+        zone.setNumberingAxis(axis);
+        zone.setNumberingDirection(direction);
         zone.setDisplayOrder(lockerMapper.findZones(gymId).size());
         lockerMapper.insertZone(zone);
+        // 번호는 항상 1..totalCount로 넣는다 — "몇 번이 어느 칸인가"는 저장된 축/방향을
+        // 보고 화면이 LockerZone.positionOf()로 계산하므로 여기서 순서를 바꿀 필요가 없다.
         for (int n = 1; n <= totalCount; n++) {
             lockerMapper.insertLocker(zone.getId(), n);
         }
@@ -95,7 +102,10 @@ public class MyBatisLockerService implements LockerService {
                 "total", total,
                 "occupied", occupied,
                 "colsCount", zone.getColsCount(),
-                "rowsCount", zone.getRowsCount());
+                "rowsCount", zone.getRowsCount(),
+                // 화면이 번호→격자 위치를 계산할 때 쓴다(LockerZone.positionOf와 같은 규칙).
+                "numberingAxis", zone.getNumberingAxis(),
+                "numberingDirection", zone.getNumberingDirection());
     }
 
     @Override
@@ -130,6 +140,26 @@ public class MyBatisLockerService implements LockerService {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("구역 이름을 입력해주세요.");
         }
+    }
+
+    // 값이 없으면 기존 동작(가로·왼쪽부터)을 기본값으로 둔다 — 이 필드를 보내지 않는
+    // 구버전 화면이나 외부 호출이 있어도 지금까지와 똑같이 동작한다.
+    private String normalizeAxis(String axis) {
+        if (axis == null || axis.isBlank()) return "ROW";
+        String v = axis.trim().toUpperCase();
+        if (!v.equals("ROW") && !v.equals("COL")) {
+            throw new IllegalArgumentException("번호 부여 방향은 가로(ROW) 또는 세로(COL)여야 합니다.");
+        }
+        return v;
+    }
+
+    private String normalizeDirection(String direction) {
+        if (direction == null || direction.isBlank()) return "LEFT";
+        String v = direction.trim().toUpperCase();
+        if (!v.equals("LEFT") && !v.equals("RIGHT")) {
+            throw new IllegalArgumentException("번호 시작 위치는 왼쪽(LEFT) 또는 오른쪽(RIGHT)이어야 합니다.");
+        }
+        return v;
     }
 
     private void validateLayoutNumbers(int rowsCount, int colsCount, int totalCount) {

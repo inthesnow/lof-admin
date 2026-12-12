@@ -21,6 +21,9 @@
         <result property="uniformEnabled"          column="uniform_enabled"/>
         <result property="uniformDurationMonths"   column="uniform_duration_months"/>
         <result property="uniformDurationDays"     column="uniform_duration_days"/>
+        <result property="gxEnabled"               column="gx_enabled"/>
+        <result property="gxDurationMonths"        column="gx_duration_months"/>
+        <result property="gxDurationDays"          column="gx_duration_days"/>
     </resultMap>
 
     <select id="findAll" resultMap="packageResultMap">
@@ -37,13 +40,15 @@
              membership_enabled, membership_duration_months, membership_duration_days,
              pt_enabled, pt_session_count,
              locker_enabled, locker_duration_months, locker_duration_days,
-             uniform_enabled, uniform_duration_months, uniform_duration_days)
+             uniform_enabled, uniform_duration_months, uniform_duration_days,
+             gx_enabled, gx_duration_months, gx_duration_days)
         VALUES
             (#{gymId}, #{pkg.name}, #{pkg.price}, #{pkg.description}, #{pkg.active},
              #{pkg.membershipEnabled}, #{pkg.membershipDurationMonths}, #{pkg.membershipDurationDays},
              #{pkg.ptEnabled}, #{pkg.ptSessionCount},
              #{pkg.lockerEnabled}, #{pkg.lockerDurationMonths}, #{pkg.lockerDurationDays},
-             #{pkg.uniformEnabled}, #{pkg.uniformDurationMonths}, #{pkg.uniformDurationDays})
+             #{pkg.uniformEnabled}, #{pkg.uniformDurationMonths}, #{pkg.uniformDurationDays},
+             #{pkg.gxEnabled}, #{pkg.gxDurationMonths}, #{pkg.gxDurationDays})
     </insert>
 
     <update id="update">
@@ -52,7 +57,8 @@
             membership_enabled=#{pkg.membershipEnabled}, membership_duration_months=#{pkg.membershipDurationMonths}, membership_duration_days=#{pkg.membershipDurationDays},
             pt_enabled=#{pkg.ptEnabled}, pt_session_count=#{pkg.ptSessionCount},
             locker_enabled=#{pkg.lockerEnabled}, locker_duration_months=#{pkg.lockerDurationMonths}, locker_duration_days=#{pkg.lockerDurationDays},
-            uniform_enabled=#{pkg.uniformEnabled}, uniform_duration_months=#{pkg.uniformDurationMonths}, uniform_duration_days=#{pkg.uniformDurationDays}
+            uniform_enabled=#{pkg.uniformEnabled}, uniform_duration_months=#{pkg.uniformDurationMonths}, uniform_duration_days=#{pkg.uniformDurationDays},
+            gx_enabled=#{pkg.gxEnabled}, gx_duration_months=#{pkg.gxDurationMonths}, gx_duration_days=#{pkg.gxDurationDays}
         WHERE id=#{pkg.id} AND gym_id=#{gymId}
     </update>
 

@@ -600,6 +600,7 @@
                                 <option value="SERVICE_PT">서비스 PT (CRM 특별지급, 무료)</option>
                                 <option value="LOCKER">락커</option>
                                 <option value="ITEM">운동복</option>
+                                <option value="GROUP">GX (그룹수업)</option>
                             </select>
                         </div>
                         <div class="form-group" id="indivMonthsGroup">
@@ -1570,7 +1571,7 @@ async function grantIndividualProduct() {
     alert('개별 상품이 부여되었습니다.');
 }
 
-const componentLabel = { MEMBERSHIP: '이용권', PT: 'PT', OT: 'OT', GROUP: '그룹수업', LOCKER: '락커', ITEM: '운동복' };
+const componentLabel = { MEMBERSHIP: '이용권', PT: 'PT', OT: 'OT', GROUP: 'GX', LOCKER: '락커', ITEM: '운동복' };
 const regTypeLabel = { NEW: '신규', RE: '재등록', RE_INFLOW: '재유입', SINGLE_ITEM: '단품결제', TRANSFER: '양도' };
 const regTypeColor = { NEW: 'var(--accent)', RE: 'var(--success)', RE_INFLOW: 'var(--warning)', SINGLE_ITEM: 'var(--text-muted)', TRANSFER: '#8B5CF6' };
 

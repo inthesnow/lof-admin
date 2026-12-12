@@ -31,6 +31,11 @@ public class ProductPackage {
     private Integer uniformDurationMonths;
     private Integer uniformDurationDays;
 
+    /** GX(그룹수업) — 락커/운동복과 같은 기간제. membership.type='GROUP'으로 기록된다. */
+    private boolean gxEnabled;
+    private Integer gxDurationMonths;
+    private Integer gxDurationDays;
+
     public ProductPackage() {}
 
     public Long getId() { return id; }
@@ -71,4 +76,10 @@ public class ProductPackage {
     public void setUniformDurationMonths(Integer uniformDurationMonths) { this.uniformDurationMonths = uniformDurationMonths; }
     public Integer getUniformDurationDays() { return uniformDurationDays; }
     public void setUniformDurationDays(Integer uniformDurationDays) { this.uniformDurationDays = uniformDurationDays; }
+    public boolean isGxEnabled() { return gxEnabled; }
+    public void setGxEnabled(boolean gxEnabled) { this.gxEnabled = gxEnabled; }
+    public Integer getGxDurationMonths() { return gxDurationMonths; }
+    public void setGxDurationMonths(Integer gxDurationMonths) { this.gxDurationMonths = gxDurationMonths; }
+    public Integer getGxDurationDays() { return gxDurationDays; }
+    public void setGxDurationDays(Integer gxDurationDays) { this.gxDurationDays = gxDurationDays; }
 }

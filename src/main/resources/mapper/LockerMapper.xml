@@ -4,7 +4,8 @@
 
     <select id="findZones" resultType="LockerZone">
         SELECT id, gym_id AS gymId, name, rows_count AS rowsCount, cols_count AS colsCount,
-               total_count AS totalCount, display_order AS displayOrder
+               total_count AS totalCount, display_order AS displayOrder,
+               numbering_axis AS numberingAxis, numbering_direction AS numberingDirection
         FROM locker_zone
         WHERE gym_id = #{gymId}
         ORDER BY display_order ASC, id ASC
@@ -12,14 +13,17 @@
 
     <select id="findZoneById" resultType="LockerZone">
         SELECT id, gym_id AS gymId, name, rows_count AS rowsCount, cols_count AS colsCount,
-               total_count AS totalCount, display_order AS displayOrder
+               total_count AS totalCount, display_order AS displayOrder,
+               numbering_axis AS numberingAxis, numbering_direction AS numberingDirection
         FROM locker_zone
         WHERE id = #{id}
     </select>
 
     <insert id="insertZone" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO locker_zone (gym_id, name, rows_count, cols_count, total_count, display_order)
-        VALUES (#{gymId}, #{name}, #{rowsCount}, #{colsCount}, #{totalCount}, #{displayOrder})
+        INSERT INTO locker_zone (gym_id, name, rows_count, cols_count, total_count, display_order,
+                                 numbering_axis, numbering_direction)
+        VALUES (#{gymId}, #{name}, #{rowsCount}, #{colsCount}, #{totalCount}, #{displayOrder},
+                #{numberingAxis}, #{numberingDirection})
     </insert>
 
     <update id="updateZone">
