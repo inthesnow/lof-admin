@@ -60,6 +60,9 @@ public class PageController {
     @GetMapping("/announcements")
     public String announcements() { return "announcements"; }
 
+    @GetMapping("/report-preview")
+    public String reportPreview() { return "report-preview"; }
+
     @GetMapping("/settings")
     public String settings() { return "settings"; }
 }

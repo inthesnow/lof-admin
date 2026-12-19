@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  분석 리포팅·TODO 시스템 미리보기 — SELECT 전용 매퍼.
+  이 파일에는 INSERT/UPDATE/DELETE/DDL이 한 줄도 없어야 한다(개발 지시서 규칙 1·4).
+  ${schema}는 조회 대상 스키마 접두어(예: linkfit_prod_check.). 호출부에서 형식 검증을 거친
+  설정값만 넘어온다 — 사용자 입력이 이 자리에 들어오면 안 된다.
+-->
+<mapper namespace="com.linkfit.admin.mapper.ReportPreviewMapper">
+
+    <select id="findGymName" resultType="string">
+        SELECT name FROM ${schema}gym WHERE id = #{gymId}
+    </select>
+
+    <select id="findDataFreshness" resultType="map">
+        SELECT (SELECT DATE_FORMAT(MAX(created_at),'%Y-%m-%d %H:%i')    FROM ${schema}users)             AS lastUser,
+               (SELECT DATE_FORMAT(MAX(created_at),'%Y-%m-%d %H:%i')    FROM ${schema}membership)        AS lastMembership,
+               (SELECT DATE_FORMAT(MAX(created_at),'%Y-%m-%d %H:%i')    FROM ${schema}ticket_logs)       AS lastTicketLog,
+               (SELECT DATE_FORMAT(MAX(schedule_date),'%Y-%m-%d')       FROM ${schema}trainer_schedules) AS lastSchedule,
+               (SELECT DATE_FORMAT(MAX(attend_date),'%Y-%m-%d')         FROM ${schema}staff_attendance)  AS lastAttendance
+    </select>
+
+    <!-- 요약 카드. 만료 대상은 재등록자 제외(동일 type으로 이후에 시작한 건이 있으면 제외),
+         PT는 end_date가 등록일+3650일 관례라 기간 만료 대상이 아니므로 뺀다. -->
+    <select id="findGymSummary" resultType="map">
+        SELECT
+          (SELECT COUNT(*) FROM ${schema}user_gym ug
+            WHERE ug.gym_id = #{gymId} AND ug.is_active = 1 AND ug.status = 'APPROVED')
+            AS approvedMembers,
+
+          (SELECT COUNT(DISTINCT ms.user_id)
+             FROM ${schema}membership ms
+            WHERE ms.gym_id = #{gymId}
+              AND ms.status IS NULL
+              AND ms.type &lt;&gt; 'PT'
+              AND ms.end_date BETWEEN #{rangeStart} AND #{rangeEnd}
+              AND NOT EXISTS (SELECT 1 FROM ${schema}membership nx
+                               WHERE nx.user_id = ms.user_id
+                                 AND nx.type = ms.type
+                                 AND nx.status IS NULL
+                                 AND nx.start_date &gt; ms.end_date))
+            AS expiringMembers,
+
+          (SELECT COUNT(*)
+             FROM ${schema}user_profiles up
+             JOIN ${schema}user_gym ug2 ON ug2.user_id = up.user_id
+                                       AND ug2.gym_id = #{gymId} AND ug2.is_active = 1
+            WHERE COALESCE(up.pt_sessions_left, 0) + COALESCE(up.service_pt_sessions_left, 0) &gt; 0)
+            AS ptHolders,
+
+          (SELECT COUNT(*) FROM ${schema}trainer_schedules ts
+            WHERE ts.gym_id = #{gymId} AND ts.schedule_date = #{baseDate})
+            AS scheduledToday,
+
+          (SELECT COUNT(*) FROM ${schema}member_freeze mf
+            WHERE mf.gym_id = #{gymId}
+              AND #{baseDate} BETWEEN mf.freeze_start AND mf.freeze_end)
+            AS onHold
+    </select>
+
+    <!-- 트레이너 목록은 두 출처의 합집합으로 뽑는다. users.role은 관리자 쪽에서 해제/재지정하며
+         드리프트된 전례가 있어(운영 4계정) role 단독으로는 신뢰하지 않는다. -->
+    <sql id="trainersInGym">
+        SELECT DISTINCT tm.trainer_id AS trainer_id
+          FROM ${schema}trainer_members tm
+          JOIN ${schema}user_gym ug ON ug.user_id = tm.trainer_id
+                                   AND ug.gym_id = #{gymId} AND ug.is_active = 1
+        UNION
+        SELECT u.user_id
+          FROM ${schema}users u
+          JOIN ${schema}user_gym ug2 ON ug2.user_id = u.user_id
+                                    AND ug2.gym_id = #{gymId} AND ug2.is_active = 1
+         WHERE u.role = 'TRAINER'
+    </sql>
+
+    <select id="findTrainerSummary" resultType="map">
+        SELECT tr.trainer_id AS trainerId,
+               up.name       AS trainerName,
+
+               (SELECT COUNT(*) FROM ${schema}trainer_members tm2
+                 WHERE tm2.trainer_id = tr.trainer_id)            AS assignedByTm,
+
+               (SELECT COUNT(*) FROM ${schema}user_profiles p2
+                 WHERE p2.trainer_id = tr.trainer_id)             AS assignedByProfile,
+
+               (SELECT COUNT(DISTINCT ms.user_id)
+                  FROM ${schema}membership ms
+                  JOIN ${schema}trainer_members tm3 ON tm3.member_id = ms.user_id
+                 WHERE tm3.trainer_id = tr.trainer_id
+                   AND ms.gym_id = #{gymId}
+                   AND ms.status IS NULL
+                   AND ms.type &lt;&gt; 'PT'
+                   AND ms.end_date BETWEEN #{rangeStart} AND #{rangeEnd}
+                   AND NOT EXISTS (SELECT 1 FROM ${schema}membership nx
+                                    WHERE nx.user_id = ms.user_id
+                                      AND nx.type = ms.type
+                                      AND nx.status IS NULL
+                                      AND nx.start_date &gt; ms.end_date))
+                                                                  AS expiringMembers,
+
+               (SELECT COUNT(*) FROM ${schema}trainer_schedules ts
+                 WHERE ts.trainer_id = tr.trainer_id
+                   AND ts.gym_id = #{gymId}
+                   AND ts.schedule_date = #{baseDate})            AS scheduledToday,
+
+               (SELECT COUNT(*)
+                  FROM ${schema}trainer_members tm4
+                  JOIN ${schema}user_profiles p4 ON p4.user_id = tm4.member_id
+                 WHERE tm4.trainer_id = tr.trainer_id
+                   AND COALESCE(p4.pt_sessions_left, 0)
+                     + COALESCE(p4.service_pt_sessions_left, 0) &gt; 0)
+                                                                  AS ptHolders
+          FROM (<include refid="trainersInGym"/>) tr
+          LEFT JOIN ${schema}user_profiles up ON up.user_id = tr.trainer_id
+         ORDER BY expiringMembers DESC, assignedByTm DESC, tr.trainer_id
+    </select>
+
+    <select id="findExpiringMembers" resultType="map">
+        SELECT ms.user_id   AS memberId,
+               up.name      AS memberName,
+               ms.type      AS productType,
+               DATE_FORMAT(ms.end_date,'%Y-%m-%d') AS endDate,
+               DATEDIFF(ms.end_date, #{rangeStart}) AS daysFromRangeStart,
+               tm.trainer_id AS trainerId,
+               tup.name      AS trainerName
+          FROM ${schema}membership ms
+          LEFT JOIN ${schema}user_profiles up  ON up.user_id = ms.user_id
+          LEFT JOIN ${schema}trainer_members tm ON tm.member_id = ms.user_id
+          LEFT JOIN ${schema}user_profiles tup ON tup.user_id = tm.trainer_id
+         WHERE ms.gym_id = #{gymId}
+           AND ms.status IS NULL
+           AND ms.type &lt;&gt; 'PT'
+           AND ms.end_date BETWEEN #{rangeStart} AND #{rangeEnd}
+           AND NOT EXISTS (SELECT 1 FROM ${schema}membership nx
+                            WHERE nx.user_id = ms.user_id
+                              AND nx.type = ms.type
+                              AND nx.status IS NULL
+                              AND nx.start_date &gt; ms.end_date)
+         ORDER BY ms.end_date, ms.user_id
+    </select>
+
+    <select id="findPtDepletion" resultType="map">
+        SELECT tm.member_id  AS memberId,
+               up.name       AS memberName,
+               tm.trainer_id AS trainerId,
+               tup.name      AS trainerName,
+               COALESCE(up.pt_sessions_left, 0)
+                 + COALESCE(up.service_pt_sessions_left, 0) AS remaining,
+               (SELECT COUNT(*) FROM ${schema}ticket_logs tl
+                 WHERE tl.user_id = tm.member_id
+                   AND tl.ticket_type = 'PT'
+                   AND tl.action_type = 'USE'
+                   AND tl.created_at &gt;= DATE_SUB(#{baseDate}, INTERVAL 3 MONTH)
+                   AND tl.created_at &lt;  DATE_ADD(#{baseDate}, INTERVAL 1 DAY)) AS used3m,
+               (SELECT COUNT(*) FROM ${schema}ticket_logs tl2
+                 WHERE tl2.user_id = tm.member_id
+                   AND tl2.ticket_type = 'PT'
+                   AND tl2.action_type = 'USE'
+                   AND tl2.created_at &gt;= DATE_SUB(#{baseDate}, INTERVAL 4 WEEK)
+                   AND tl2.created_at &lt;  DATE_ADD(#{baseDate}, INTERVAL 1 DAY)) AS used4w
+          FROM ${schema}trainer_members tm
+          JOIN ${schema}user_profiles up  ON up.user_id = tm.member_id
+          LEFT JOIN ${schema}user_profiles tup ON tup.user_id = tm.trainer_id
+          JOIN ${schema}user_gym ug ON ug.user_id = tm.member_id
+                                   AND ug.gym_id = #{gymId} AND ug.is_active = 1
+         WHERE COALESCE(up.pt_sessions_left, 0)
+             + COALESCE(up.service_pt_sessions_left, 0) &gt; 0
+         ORDER BY remaining DESC
+    </select>
+
+    <select id="findScheduledLessons" resultType="map">
+        SELECT ts.id          AS scheduleId,
+               ts.type        AS lessonType,
+               DATE_FORMAT(ts.schedule_date,'%Y-%m-%d') AS scheduleDate,
+               TIME_FORMAT(ts.start_time,'%H:%i')       AS startTime,
+               TIME_FORMAT(ts.end_time,'%H:%i')         AS endTime,
+               ts.trainer_id  AS trainerId,
+               tup.name       AS trainerName,
+               ts.member_id   AS memberId,
+               mup.name       AS memberName
+          FROM ${schema}trainer_schedules ts
+          LEFT JOIN ${schema}user_profiles tup ON tup.user_id = ts.trainer_id
+          LEFT JOIN ${schema}user_profiles mup ON mup.user_id = ts.member_id
+         WHERE ts.gym_id = #{gymId}
+           AND ts.schedule_date = #{baseDate}
+         ORDER BY ts.start_time, ts.trainer_id
+    </select>
+
+    <select id="findUnassignedMembers" resultType="map">
+        SELECT u.user_id    AS memberId,
+               up.name      AS memberName,
+               DATE_FORMAT(u.created_at,'%Y-%m-%d %H:%i') AS joinedAt,
+               DATEDIFF(CURDATE(), DATE(u.created_at)) AS daysSinceJoin
+          FROM ${schema}users u
+          JOIN ${schema}user_gym ug ON ug.user_id = u.user_id
+                                   AND ug.gym_id = #{gymId}
+                                   AND ug.is_active = 1
+                                   AND ug.status = 'APPROVED'
+          LEFT JOIN ${schema}user_profiles up ON up.user_id = u.user_id
+         WHERE u.role = 'MEMBER'
+           AND (up.trainer_id IS NULL OR up.trainer_id = '')
+           AND NOT EXISTS (SELECT 1 FROM ${schema}trainer_members tm
+                            WHERE tm.member_id = u.user_id)
+         ORDER BY u.created_at DESC
+    </select>
+
+    <select id="findHoldMembers" resultType="map">
+        SELECT mf.user_id     AS memberId,
+               up.name        AS memberName,
+               DATE_FORMAT(mf.freeze_start,'%Y-%m-%d') AS freezeStart,
+               DATE_FORMAT(mf.freeze_end,'%Y-%m-%d')   AS freezeEnd
+          FROM ${schema}member_freeze mf
+          LEFT JOIN ${schema}user_profiles up ON up.user_id = mf.user_id
+         WHERE mf.gym_id = #{gymId}
+           AND #{baseDate} BETWEEN mf.freeze_start AND mf.freeze_end
+         ORDER BY mf.freeze_end
+    </select>
+
+    <!-- 담당 지정 이중 구조(user_profiles.trainer_id vs trainer_members)가 어긋난 건수.
+         어느 쪽이 정본인지는 아직 결정되지 않았다(지시서 외 신규 [결정 필요]). -->
+    <select id="findAssignmentDrift" resultType="map">
+        SELECT
+          (SELECT COUNT(*)
+             FROM ${schema}user_profiles up
+             JOIN ${schema}user_gym ug ON ug.user_id = up.user_id
+                                      AND ug.gym_id = #{gymId} AND ug.is_active = 1
+            WHERE up.trainer_id IS NOT NULL AND up.trainer_id &lt;&gt; ''
+              AND NOT EXISTS (SELECT 1 FROM ${schema}trainer_members tm
+                               WHERE tm.member_id = up.user_id
+                                 AND tm.trainer_id = up.trainer_id))
+            AS onlyInProfile,
+          (SELECT COUNT(*)
+             FROM ${schema}trainer_members tm2
+             JOIN ${schema}user_gym ug2 ON ug2.user_id = tm2.member_id
+                                       AND ug2.gym_id = #{gymId} AND ug2.is_active = 1
+            WHERE NOT EXISTS (SELECT 1 FROM ${schema}user_profiles up2
+                               WHERE up2.user_id = tm2.member_id
+                                 AND up2.trainer_id = tm2.trainer_id))
+            AS onlyInTrainerMembers
+    </select>
+
+</mapper>

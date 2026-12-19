@@ -1,0 +1,43 @@
+package com.linkfit.admin.controller.api;
+
+import com.linkfit.admin.common.ApiResponse;
+import com.linkfit.admin.security.CrmUserDetails;
+import com.linkfit.admin.service.ReportPreviewService;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
+import java.util.Map;
+
+/**
+ * 분석 리포팅·TODO 시스템 미리보기 — <b>조회 전용</b>.
+ *
+ * <p>지점 스코핑은 항상 {@code principal.getGymId()}만 쓴다. 클라이언트가 다른 지점 id를
+ * 넘길 수 있는 파라미터 자체를 두지 않는다(이 저장소에서 반복됐던 지점 간 데이터 혼입
+ * 사고를 미리보기 화면에서 다시 만들지 않기 위함).
+ */
+@RestController
+@RequestMapping("/api/report-preview")
+public class ReportPreviewApiController {
+
+    private final ReportPreviewService service;
+
+    public ReportPreviewApiController(ReportPreviewService service) {
+        this.service = service;
+    }
+
+    @GetMapping
+    public ApiResponse<Map<String, Object>> preview(
+            @AuthenticationPrincipal CrmUserDetails principal,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate baseDate,
+            @RequestParam(required = false, defaultValue = "monthly") String range) {
+
+        LocalDate base = baseDate != null ? baseDate : LocalDate.now();
+        return ApiResponse.ok(service.build(principal.getGymId(), base, range));
+    }
+}

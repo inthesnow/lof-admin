@@ -27,3 +27,11 @@ app:
     banner-dir: src/main/resources/static/uploads/banners
 
 # 로그 레벨은 logback-spring.xml springProfile(dev) 블록에서 관리
+
+# 분석 리포팅·TODO 시스템 미리보기 — 조회할 스키마 접두어.
+# 로컬 linkfit DB는 전 테이블 100행 미만이라 화면이 비어 보이므로, 미리보기 단계에서는
+# 운영 덤프 사본(linkfit_prod_check)을 읽는다. SELECT만 하며 쓰기 경로는 없다.
+# 실 데이터로 전환할 때는 이 값을 비우면 현재 접속 DB를 그대로 읽는다.
+report:
+  preview:
+    schema: "linkfit_prod_check."

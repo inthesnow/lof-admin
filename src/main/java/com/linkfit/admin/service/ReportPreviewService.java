@@ -1,0 +1,261 @@
+package com.linkfit.admin.service;
+
+import com.linkfit.admin.mapper.ReportPreviewMapper;
+import jakarta.annotation.PostConstruct;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * 분석 리포팅·TODO 시스템 <b>미리보기</b> 조립 — 읽기 전용.
+ *
+ * <p>개발 지시서의 리포트/TODO가 실제 데이터로 어떤 모습이 되는지 확인하기 위한 화면이 쓴다.
+ * 원천 테이블에 쓰기 없음, {@code report_*} 테이블 없음, 이벤트 훅·스케줄러·푸시 없음.
+ *
+ * <p><b>개인정보</b>: 지시서 규칙 2에 따라 이름·전화번호·이메일을 그대로 출력하지 않는다.
+ * 회원/트레이너 이름은 첫 글자만 남기고 마스킹하며, 연락처·이메일은 애초에 조회하지 않는다
+ * (매퍼 SELECT 목록에 해당 컬럼이 없다). 식별은 계정 id로 한다.
+ */
+@Service
+public class ReportPreviewService {
+
+    /** 스키마 접두어 허용 형식 — 식별자 + 마침표 하나, 또는 빈 문자열. */
+    private static final Pattern SCHEMA_PATTERN = Pattern.compile("^(?:[A-Za-z0-9_]+\\.)?$");
+
+    private final ReportPreviewMapper mapper;
+
+    /**
+     * 조회 대상 스키마 접두어. 비워두면 현재 접속 DB(=운영/로컬 실 데이터)를 그대로 읽는다.
+     * 미리보기 단계에서만 운영 덤프 사본을 가리키고, 실 전환 시 이 값을 비운다.
+     */
+    @Value("${report.preview.schema:}")
+    private String schema;
+
+    public ReportPreviewService(ReportPreviewMapper mapper) {
+        this.mapper = mapper;
+    }
+
+    @PostConstruct
+    void validateSchema() {
+        if (schema == null) {
+            schema = "";
+        }
+        if (!SCHEMA_PATTERN.matcher(schema).matches()) {
+            throw new IllegalStateException(
+                    "report.preview.schema 형식이 올바르지 않습니다(식별자+마침표만 허용): " + schema);
+        }
+    }
+
+    /** 미리보기 전체 데이터. rangeType: daily | weekly | monthly */
+    public Map<String, Object> build(Long gymId, LocalDate baseDate, String rangeType) {
+        LocalDate rangeStart;
+        LocalDate rangeEnd;
+        switch (rangeType == null ? "monthly" : rangeType) {
+            case "daily" -> {
+                rangeStart = baseDate;
+                rangeEnd = baseDate;
+            }
+            case "weekly" -> {
+                rangeStart = baseDate;
+                rangeEnd = baseDate.plusDays(6);
+            }
+            default -> {
+                rangeStart = baseDate.with(TemporalAdjusters.firstDayOfMonth());
+                rangeEnd = baseDate.with(TemporalAdjusters.lastDayOfMonth());
+            }
+        }
+
+        Map<String, Object> summary   = nz(mapper.findGymSummary(schema, gymId, baseDate, rangeStart, rangeEnd));
+        Map<String, Object> drift     = nz(mapper.findAssignmentDrift(schema, gymId));
+        Map<String, Object> freshness = nz(mapper.findDataFreshness(schema));
+
+        List<Map<String, Object>> trainers   = mapper.findTrainerSummary(schema, gymId, baseDate, rangeStart, rangeEnd);
+        List<Map<String, Object>> expiring   = mapper.findExpiringMembers(schema, gymId, rangeStart, rangeEnd);
+        List<Map<String, Object>> ptRows     = mapper.findPtDepletion(schema, gymId, baseDate);
+        List<Map<String, Object>> lessons    = mapper.findScheduledLessons(schema, gymId, baseDate);
+        List<Map<String, Object>> unassigned = mapper.findUnassignedMembers(schema, gymId);
+        List<Map<String, Object>> holds      = mapper.findHoldMembers(schema, gymId, baseDate);
+
+        trainers.forEach(r -> maskInPlace(r, "trainerName"));
+        expiring.forEach(r -> { maskInPlace(r, "memberName"); maskInPlace(r, "trainerName"); });
+        lessons.forEach(r -> { maskInPlace(r, "memberName"); maskInPlace(r, "trainerName"); });
+        unassigned.forEach(r -> maskInPlace(r, "memberName"));
+        holds.forEach(r -> maskInPlace(r, "memberName"));
+
+        List<Map<String, Object>> ptEstimates = estimatePtDepletion(ptRows, rangeType);
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("schema", schema.isEmpty() ? "(현재 접속 DB)" : schema.replace(".", ""));
+        out.put("gymId", gymId);
+        out.put("gymName", mapper.findGymName(schema, gymId));
+        out.put("baseDate", baseDate.toString());
+        out.put("rangeType", rangeType);
+        out.put("rangeStart", rangeStart.toString());
+        out.put("rangeEnd", rangeEnd.toString());
+        out.put("freshness", freshness);
+        out.put("summary", summary);
+        out.put("drift", drift);
+        out.put("trainers", trainers);
+        out.put("expiring", expiring);
+        out.put("ptEstimates", ptEstimates);
+        out.put("lessons", lessons);
+        out.put("unassigned", unassigned);
+        out.put("holds", holds);
+        out.put("todos", buildTodoPreview(trainers, ptEstimates, unassigned));
+        out.put("unavailable", unavailableSections());
+        return out;
+    }
+
+    /**
+     * PT 소진 예상 — 지시서 2.1.1 기준. 월간은 최근 3개월, 주간은 최근 4주 평균 사용량으로
+     * 잔여 횟수를 나눈다. 평균이 0이면(사용 이력 없음) 소진 시점을 추정할 수 없다.
+     */
+    private List<Map<String, Object>> estimatePtDepletion(List<Map<String, Object>> rows, String rangeType) {
+        boolean weekly = "weekly".equals(rangeType) || "daily".equals(rangeType);
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> r : rows) {
+            long remaining = toLong(r.get("remaining"));
+            long used      = toLong(weekly ? r.get("used4w") : r.get("used3m"));
+            double periods = weekly ? 4.0 : 3.0;
+            double avg     = used / periods;
+
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("memberId",    r.get("memberId"));
+            e.put("memberName",  mask(asString(r.get("memberName"))));
+            e.put("trainerId",   r.get("trainerId"));
+            e.put("trainerName", mask(asString(r.get("trainerName"))));
+            e.put("remaining",   remaining);
+            e.put("usedInWindow", used);
+            e.put("unit",        weekly ? "주" : "개월");
+            e.put("avgPerPeriod", Math.round(avg * 10) / 10.0);
+            if (avg > 0) {
+                double left = remaining / avg;
+                e.put("periodsLeft", Math.round(left * 10) / 10.0);
+                e.put("depletingSoon", left <= 1.0);
+                e.put("estimatable", true);
+            } else {
+                e.put("periodsLeft", null);
+                e.put("depletingSoon", false);
+                e.put("estimatable", false);
+            }
+            out.add(e);
+        }
+        return out;
+    }
+
+    /**
+     * 출근체크 시 생성될 TODO 미리보기 — <b>실제로 만들지 않고</b> 어떤 항목이 뜰지만 계산한다.
+     * 일반 TODO 유형은 지시서 {@code [결정 필요] #2}로 아직 미정이라 여기에 포함하지 않는다.
+     */
+    private List<Map<String, Object>> buildTodoPreview(List<Map<String, Object>> trainers,
+                                                       List<Map<String, Object>> ptEstimates,
+                                                       List<Map<String, Object>> unassigned) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> t : trainers) {
+            String trainerId = asString(t.get("trainerId"));
+            List<Map<String, Object>> items = new ArrayList<>();
+
+            long lessons = toLong(t.get("scheduledToday"));
+            if (lessons > 0) {
+                items.add(todo("대면 수업 진행", lessons + "건 (PT·원포인트)", "가능"));
+            }
+            long expiring = toLong(t.get("expiringMembers"));
+            if (expiring > 0) {
+                items.add(todo("회원권 만료 대상 연락", expiring + "명", "가능"));
+            }
+            long soon = ptEstimates.stream()
+                    .filter(p -> trainerId.equals(asString(p.get("trainerId"))))
+                    .filter(p -> Boolean.TRUE.equals(p.get("depletingSoon")))
+                    .count();
+            if (soon > 0) {
+                items.add(todo("PT 소진 임박 대상 연락", soon + "명", "가능"));
+            }
+            items.add(todo("OT 상시 대상 확인", "OT 데이터 없음", "불가"));
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("trainerId", trainerId);
+            row.put("trainerName", t.get("trainerName"));
+            row.put("items", items);
+            out.add(row);
+        }
+        if (!unassigned.isEmpty()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("trainerId", null);
+            row.put("trainerName", "(담당 미배정 — 지점 공통)");
+            row.put("items", List.of(
+                    todo("담당 트레이너 배정", unassigned.size() + "명 대기", "가능(자동배정은 미구현)")));
+            out.add(row);
+        }
+        return out;
+    }
+
+    private Map<String, Object> todo(String title, String detail, String status) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("title", title);
+        m.put("detail", detail);
+        m.put("status", status);
+        return m;
+    }
+
+    /** Batch 0에서 "전제가 존재하지 않음"으로 확인된 항목 — 화면에 빈 칸이 아니라 사유로 표시한다. */
+    private List<Map<String, Object>> unavailableSections() {
+        return List.of(
+                blocked("OT 상시 대상", "trainer_schedules.type은 PT/ONE_POINT뿐이고 OT 상품 유형도 없음. "
+                        + "user_profiles.member_type의 'OT'는 전 행이 PT이고 읽는 코드가 없는 죽은 컬럼."),
+                blocked("수업 취소·노쇼 대상제외", "trainer_schedules에 상태 컬럼 자체가 없어 완료/취소/노쇼를 구분할 수 없음."),
+                blocked("수업종료 O/X 연결(lesson_ref)", "종료 API 3종이 모두 회원 id만 받고 스케줄 id를 받지 않음."),
+                blocked("퇴근 누락 보정", "staff_attendance에 행 수정 시각 컬럼이 없어 '언제 퇴근했는지'를 시간으로 찾을 수 없음."),
+                blocked("푸시 발송", "FCM 인프라 전무(서버 의존성·토큰 저장소·앱 패키지·iOS 설정 모두 없음). "
+                        + "현재 알림은 notifications 테이블 기반 인앱 알림함."),
+                blocked("담당 트레이너 자동 배정", "가입 1주일 후 자동 배정 배치가 구현되어 있지 않음(코드 0건)."));
+    }
+
+    private Map<String, Object> blocked(String title, String reason) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("title", title);
+        m.put("reason", reason);
+        return m;
+    }
+
+    // --- helpers ---
+
+    /** 이름 마스킹 — 첫 글자만 남긴다. 지시서 규칙 2(이름 미출력). */
+    private String mask(String name) {
+        if (name == null || name.isBlank()) {
+            return "(이름없음)";
+        }
+        String s = name.trim();
+        if (s.length() == 1) {
+            return "*";
+        }
+        return s.charAt(0) + "*".repeat(s.length() - 1);
+    }
+
+    /**
+     * MyBatis는 값이 NULL인 컬럼을 결과 Map에 아예 넣지 않는다 — containsKey로 분기하면
+     * 이름이 없는 행에서 마스킹이 통째로 건너뛰어지므로 항상 키를 채운다.
+     */
+    private void maskInPlace(Map<String, Object> row, String key) {
+        row.put(key, mask(asString(row.get(key))));
+    }
+
+    private String asString(Object o) {
+        return o == null ? null : String.valueOf(o);
+    }
+
+    private long toLong(Object o) {
+        return o instanceof Number n ? n.longValue() : 0L;
+    }
+
+    /** MyBatis는 집계 결과가 전부 NULL인 행을 Map이 아니라 null로 매핑한다(기존 C24 NPE 전례). */
+    private Map<String, Object> nz(Map<String, Object> m) {
+        return m == null ? new LinkedHashMap<>() : m;
+    }
+}

@@ -26,6 +26,7 @@ public final class LockableCategories {
             Map.entry("crm-sales",       List.of("/crm-sales", "/api/crm-sales")),
             Map.entry("revenue",         List.of("/revenue", "/api/revenue")),
             Map.entry("settlement",      List.of("/settlement", "/api/settlement")),
+            Map.entry("report-preview",  List.of("/report-preview", "/api/report-preview")),
             Map.entry("settings",        List.of("/settings", "/api/settings"))
     );
 
