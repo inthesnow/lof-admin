@@ -125,7 +125,7 @@
                 <th>트레이너</th>
                 <th>계정 id</th>
                 <th>담당 회원<br><span class="th-sub">trainer_members</span></th>
-                <th>담당 회원<br><span class="th-sub">user_profiles</span></th>
+                <th class="col-drift">담당 회원<br><span class="th-sub">user_profiles</span></th>
                 <th>회원권 만료 대상</th>
                 <th>PT 잔여 보유</th>
                 <th>기준일 대면 예정</th>
@@ -212,7 +212,7 @@
     </div>
 
     <!-- 구현 불가 -->
-    <div class="sec-head">
+    <div class="sec-head" id="sec-blocked">
         <div class="sec-title">이 화면에 나올 수 없는 항목 <span class="sec-sub">Batch 0 조사 결과</span><span class="sec-sub" id="blockedCount"></span></div>
         <button type="button" class="btn-detail" data-target="d-blocked" onclick="toggleDetail(this)">상세보기</button>
     </div>
@@ -220,7 +220,7 @@
     <div class="blocked-wrap" id="blockedWrap"></div>
     </div>
 
-    <div class="note-box">
+    <div class="note-box" id="noteBox">
         <div class="note-box-title">이 화면에 대하여</div>
         <ul>
             <li><b>쓰기를 하지 않습니다.</b> 원천 테이블에 INSERT/UPDATE/DELETE를 하지 않고,
@@ -416,6 +416,56 @@ body.app .embed-close { display:none !important; }
    지점 전체 리포트에서는 평범한 섹션 하나라 그대로 둔다. */
 .sec-head.lifted + .sec-detail .todo-card { border-color:var(--accent); }
 
+/* ── 앱 화면(?app=1) ──
+   같은 문서를 앱 WebView에서도 쓴다. 관리자용 미리보기 그대로 띄우면 트레이너에게 보여줄
+   이유가 없는 것들(DB 스키마 이름, 개발 지시서 설명, Batch 0 조사 결과)이 같이 나가고,
+   폭 24px 패딩·가로 배치가 휴대폰에서 어색하다 — 이 블록이 그 둘을 함께 손본다. */
+body.app #srcBox,
+body.app #sec-blocked,
+body.app #sec-blocked + .sec-detail,
+body.app #driftNote,
+body.app .th-sub,
+body.app .col-drift,
+body.app #noteBox { display:none !important; }
+
+body.app .page-title { font-size:19px; }
+
+/* 한 줄짜리 데이터 안내 — 숨긴 경고 박스를 대신한다. */
+.app-notice {
+    margin:12px 14px 0; padding:8px 12px; border-radius:9px;
+    background:var(--surface-up); border:1px solid var(--border);
+    font-size:11.5px; color:var(--text-muted);
+}
+
+/* 조회 조건 — 라벨과 "조회" 버튼을 빼고 날짜·범위만 남긴다(바꾸면 바로 반영된다). */
+body.app .ctrl-bar { padding:10px 14px; gap:8px; }
+body.app .ctrl-bar .ctrl-label,
+body.app .ctrl-bar .btn-primary { display:none; }
+body.app .ctrl-input { flex:1; min-width:0; }
+body.app .seg { flex:1; }
+body.app .seg button { flex:1; padding:8px 0; }
+body.app .ctrl-hint { flex-basis:100%; margin:0; }
+
+/* 섹션을 카드로 — 앱에서는 전체 폭 구분선보다 카드가 자연스럽다. */
+body.app .card-row,
+body.app .chart-grid { padding:12px 14px; gap:10px; }
+body.app .detail-lead { margin:14px 14px 0; font-size:12px; }
+body.app .sec-head {
+    margin:10px 14px 0; padding:12px 14px; background:var(--surface);
+    border:1px solid var(--border); border-radius:12px;
+}
+body.app .sec-head.open { border-radius:12px 12px 0 0; border-bottom:0; }
+body.app .sec-head .sec-title { font-size:13px; }
+body.app .sec-detail.open {
+    margin:0 14px; padding:0 0 12px; background:var(--surface);
+    border:1px solid var(--border); border-top:0; border-radius:0 0 12px 12px;
+}
+body.app .sec-detail .table-wrap,
+body.app .sec-detail .todo-wrap,
+body.app .sec-detail .blocked-wrap { padding-left:12px; padding-right:12px; }
+body.app .todo-card { min-width:0; }
+body.app .main { padding-bottom:28px; }
+
 .blocked-wrap { padding:4px 24px 0; }
 .blocked-item {
     padding:11px 14px; margin-bottom:8px; border-radius:8px;
@@ -448,12 +498,45 @@ if (embedMode) document.body.classList.add('embed');
 const appMode = new URLSearchParams(location.search).get('app') === '1';
 if (appMode) {
     document.body.classList.add('app');
-    // 매일 반복 항목 설정은 지점 관리자용 CRM 화면에만 있다 — 앱에서 보는 트레이너에게
-    // "플로팅 버튼을 누르라"고 안내하면 찾을 수 없는 버튼을 찾게 된다.
-    document.addEventListener('DOMContentLoaded', () => {
-        const hint = document.getElementById('todoHint');
-        if (hint) hint.textContent = '계산만 함 — 실제로 생성하지 않음';
+    document.addEventListener('DOMContentLoaded', setupAppView);
+}
+
+/**
+ * 앱 화면용 정리. 이 화면은 원래 관리자가 보는 미리보기라, 그대로 띄우면 트레이너에게
+ * 보여줄 이유가 없는 것들이 같이 나간다 — DB 스키마 이름, 개발 지시서 설명, Batch 0 조사
+ * 결과 같은 것들이다. 숨기기만 하고 노드는 남겨 둔다(render()가 계속 그 칸에 값을 쓴다).
+ */
+function setupAppView() {
+    // 스키마·덤프 경고 대신 한 줄짜리 안내만 남긴다.
+    const src = document.getElementById('srcBox');
+    if (src) {
+        const notice = document.createElement('div');
+        notice.className = 'app-notice';
+        notice.textContent = '미리보기 데이터라 최신이 아닐 수 있어요.';
+        src.before(notice);
+    }
+
+    // 상세 목록 안내 문구를 앱 말투로 줄인다.
+    const lead = document.querySelector('.detail-lead');
+    if (lead) lead.textContent = '아래 항목은 필요할 때만 펼쳐 보세요.';
+
+    // 섹션 부제 중 내부 식별자(RPT_SALES_EXPECTED, trainer_schedules 같은 테이블·쿼리 이름)는
+    // 트레이너가 알 이유가 없다. 한글 설명(예: "재등록자 제외 · PT 제외")은 그대로 둔다.
+    document.querySelectorAll('.sec-head .sec-sub:not([id])').forEach(el => {
+        if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(el.textContent.trim())) el.remove();
     });
+
+    // 자기 리포트에서 "트레이너별"은 말이 안 된다.
+    document.querySelectorAll('.sec-head .sec-title').forEach(el => {
+        const t = el.firstChild;
+        if (t && t.nodeType === 3 && t.textContent.includes('트레이너별 예상 세일즈')) {
+            t.textContent = t.textContent.replace('트레이너별 예상 세일즈', '내 예상 세일즈');
+        }
+    });
+
+    // 날짜를 바꾸면 바로 반영한다 — 앱에는 "조회" 버튼을 둘 자리가 없다.
+    const baseDate = document.getElementById('baseDate');
+    if (baseDate) baseDate.addEventListener('change', () => load());
 }
 
 // ── 리포트 종류 ──
@@ -521,6 +604,9 @@ function toggleDetail(btn) {
     const box = document.getElementById(btn.dataset.target);
     if (!box) return;
     const open = box.classList.toggle('open');
+    // 카드형(앱) 레이아웃에서 머리와 본문의 테두리를 이어 붙이려면 머리도 상태를 알아야 한다.
+    // :has()는 iOS 15.4 미만에서 안 먹어서 클래스로 처리한다.
+    if (box.previousElementSibling) box.previousElementSibling.classList.toggle('open', open);
     btn.classList.toggle('on', open);
     btn.textContent = open ? '접기' : '상세보기';
     // 접혀 있는 동안 캔버스 크기가 0이라 차트가 찌그러지는 것을 막는다.
@@ -597,15 +683,19 @@ function renderTrainerCharts(x) {
         : '담당으로 지정된 회원이 없습니다.';
 
     document.getElementById('chartTitle2').innerHTML =
-        '이 트레이너의 지표 <span class="chart-sub">집계 구간 기준</span>';
+        (appMode ? '내 지표 ' : '이 트레이너의 지표 ')
+        + '<span class="chart-sub">집계 구간 기준</span>';
     drawBar('trainer', 'trainerBar',
             ['담당 회원', '만료 대상', 'PT 보유', '대면 예정'],
             [assigned, s.expiringMembers ?? 0, ptHold, s.scheduledToday ?? 0],
             '#3B82F6', false);
     const row = x.trainerRow;
+    // 두 경로의 차이는 관리자가 데이터 정합성을 볼 때 쓰는 정보다 — 앱에서는 숫자만 보여준다.
     document.getElementById('trainerFoot').innerHTML = row
-        ? `담당 지정 두 경로 — <code>trainer_members</code> ${row.assignedByTm ?? 0}명 ·
-           <code>user_profiles</code> ${row.assignedByProfile ?? 0}명`
+        ? (appMode
+            ? `담당 회원 ${row.assignedByTm ?? 0}명`
+            : `담당 지정 두 경로 — <code>trainer_members</code> ${row.assignedByTm ?? 0}명 ·
+               <code>user_profiles</code> ${row.assignedByProfile ?? 0}명`)
         : '이 계정 id로 지점 내 트레이너를 찾지 못했습니다.';
 
     renderExpiryCharts(x);
@@ -746,9 +836,12 @@ function applyScopeChrome(x) {
     const toAdmin = appMode ? ''
         : `&nbsp;<a href="javascript:void(0)" onclick="switchToAdminReport()"
                    style="color:var(--accent);font-weight:600">지점 전체 리포트 보기</a>`;
+    if (appMode) document.querySelector('.page-title').textContent = '내 리포트';
+    // 앱에서는 TODO 체크가 가능하므로 "조회 전용"이라고 쓰지 않는다.
+    const scopeTail = appMode ? '의 담당 회원 기준' : '의 담당 회원만 추린 리포트와 TODO · 조회 전용';
     document.getElementById('scopeNote').innerHTML = row
         ? `<b>${esc(row.trainerName)}</b> <span style="color:var(--text-muted)">${esc(row.trainerId)}</span>
-           의 담당 회원만 추린 리포트와 TODO · 조회 전용` + toAdmin
+           ${scopeTail}` + toAdmin
         : `<b>${esc(scopeTrainerId)}</b> — 이 계정 id로 지점 내 트레이너를 찾지 못했습니다.` + toAdmin;
     document.getElementById('sc-members-label').textContent = '담당 회원';
     // 홀딩·담당 미배정은 지점 공통이라 트레이너 리포트에서는 숨긴다.
@@ -775,11 +868,14 @@ function liftTodoSection() {
     }
     head.classList.add('lifted');
     box.classList.add('open');
+    head.classList.add('open');
     if (btn) btn.remove();                               // 접을 일이 없다
     const title = document.getElementById('todoSecTitle');
     if (title) title.firstChild.textContent = 'TODO 리스트 ';
     const hint = document.getElementById('todoHint');
-    if (hint) hint.textContent = '체크하면 완료로 저장됩니다 · 기준일마다 따로 기록';
+    if (hint) hint.textContent = appMode
+        ? '체크하면 완료로 저장됩니다'
+        : '체크하면 완료로 저장됩니다 · 기준일마다 따로 기록';
 }
 
 function todoItemHtml(card, i) {
@@ -876,10 +972,12 @@ function render(x) {
         const el = document.getElementById(id);
         if (el) el.textContent = n ? `— ${n}${unit}` : '— 없음';
     };
-    cnt('trainerCount',    (x.trainers || []).length,     '명');
+    if (appMode) document.getElementById('trainerCount').textContent = '';
+    else cnt('trainerCount', (x.trainers || []).length,   '명');
     cnt('ptCount',         (x.ptEstimates || []).length,  '명');
     cnt('lessonCount',     (x.lessons || []).length,      '건');
-    cnt('todoCount',       (x.todos || []).length,        '명분');
+    if (appMode) document.getElementById('todoCount').textContent = '';
+    else cnt('todoCount',  (x.todos || []).length,        '명분');
     cnt('unassignedCount', (x.unassigned || []).length,   '명');
     cnt('blockedCount',    (x.unavailable || []).length,  '항목');
 
@@ -894,7 +992,7 @@ function render(x) {
                 <td>${esc(t.trainerName)}</td>
                 <td style="color:var(--text-muted);font-size:12px">${esc(t.trainerId)}</td>
                 <td>${t.assignedByTm ?? 0}</td>
-                <td style="${mismatch ? 'color:var(--error);font-weight:600' : ''}">${t.assignedByProfile ?? 0}</td>
+                <td class="col-drift" style="${mismatch ? 'color:var(--error);font-weight:600' : ''}">${t.assignedByProfile ?? 0}</td>
                 <td>${t.expiringMembers ?? 0}</td>
                 <td>${t.ptHolders ?? 0}</td>
                 <td>${t.scheduledToday ?? 0}</td>
