@@ -912,7 +912,7 @@ tbody td:first-child { color: var(--text-primary); font-weight: 500; }
 }
 .tt-check input { width: 16px; height: 16px; flex: none; cursor: pointer; accent-color: var(--accent); }
 .tt-title { font-size: 13px; color: var(--text-primary); word-break: break-all; }
-.tt-del {
+.tt-edit, .tt-del {
     flex: none;
     display: inline-flex;
     align-items: center;
@@ -924,4 +924,10 @@ tbody td:first-child { color: var(--text-primary); font-weight: 500; }
     color: var(--text-muted);
     cursor: pointer;
 }
+.tt-edit:hover { background: rgba(9, 105, 218, .1); color: var(--accent); }
 .tt-del:hover { background: rgba(207, 34, 46, .1); color: var(--error); }
+
+/* 수정 중인 행 — 그 자리에서 입력칸으로 바뀐다 */
+.tt-item.editing { gap: 6px; padding: 7px 8px; }
+.tt-item.editing .tt-edit-input { flex: 1; min-width: 0; }
+.tt-item.editing .btn { flex: none; padding: 6px 12px; font-size: 12px; }
