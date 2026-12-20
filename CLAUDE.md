@@ -1327,3 +1327,43 @@ gradlew.bat bootRun
 | `/api/gym-join-requests/**` | GymJoinRequestApiController | 헬스장 가입 신청 목록, 승인/거절 |
 | `/api/payment-methods/**` | PaymentMethodApiController | 결제수단 목록 조회·추가 |
 | `/api/product-packages/**` | ProductPackageApiController | 상품 패키지 CRUD |
+
+### 3-1-28. 앱(WebView)에서 트레이너 리포트 보기 — 리포트 전용 세션 (2026-12-21)
+리포팅 미리보기 화면을 트레이너가 앱에서 직접 보게 하는 경로. **앱을 바로 고쳐 올리는 건
+위험하다**는 판단으로, 앱에는 WebView 한 화면만 추가하고(기본 빌드에선 버튼이 안 보이는
+플래그 뒤) 실제 화면은 이 저장소의 `/report-preview`를 그대로 띄운다 — 리포트 구성이
+아직 자주 바뀌는 단계라 앱 재배포 없이 반영되는 쪽이 맞다고 판단.
+
+- **왜 트레이너를 그냥 CRM에 로그인시키지 않았나**: 트레이너 CRM 계정은 이미 앱 비밀번호로
+  lof-admin에 로그인된다(`AuthApiController`). 그런데 역할 기반 인가가 없어서(위 "알려진 이슈
+  2") 로그인만 하면 회원·매출·설정까지 전부 열린다. 2차 비밀번호 잠금도 본인이 설정·변경할 수
+  있어 벽이 못 된다. 그래서 **토큰 자체에 스코프를 박았다**.
+- **`GET /report-preview/app`(`ReportAppBridgeController`, permitAll)** — 앱이 자기 JWT를
+  `Authorization: Bearer`로 싣고 연다(`WebViewController.loadRequest(headers:)`). 이 토큰을
+  **직접 파싱하지 않고** lof-backend `GET /api/users/me`로 검증한다(`app.backend.base-url`,
+  dev `http://localhost:17577`) — 두 서버의 JWT 시크릿이 같다는 보장이 없고, lof-backend를
+  고치지 않고도 되는 방법이라서. 응답의 `profile.loginId`(= `users.user_id`)로
+  `crm_users.app_user_id`를 찾아 **활성 trainer**일 때만 `scope=report` 쿠키(2시간)를
+  발급하고 `/report-preview?app=1&view=trainer&trainerId=…`로 리다이렉트한다.
+  거절 시엔 `/login?reportAppError=…`로 보내 사유를 화면에 띄운다(앱엔 콘솔이 없어 기기에서
+  원인을 알 방법이 이것뿐).
+- **`ReportScopeInterceptor`(`WebConfig`에 가장 먼저 등록)** — `scope=report` 세션은
+  `/report-preview`, `/report-preview/app`, 정확히 `/api/report-preview`, `/login`,
+  `/api/auth/logout`, 정적 리소스만 통과. **`/api/report-preview/` 하위는 접두어로 걸리지
+  않도록 따로 막는다** — `todo-templates`(매일 반복 항목 설정)와 `trainers`(지점 트레이너
+  목록)는 지점 관리자용이다. `/api/**`는 403 JSON, 페이지는 `/report-preview`로 리다이렉트.
+- **트레이너 필터링을 서버로 옮김** — `ReportPreviewService.build(..., scopeTrainerId)`가
+  목록을 추리고 요약을 그 트레이너 행으로 다시 만든다. **스코프 id는 요청 파라미터가 아니라
+  `principal.getReportTrainerId()`(토큰)에서만 읽는다** — 파라미터로 받으면 앱 세션이 남의
+  담당 회원을 들여다볼 수 있다. 관리자 화면은 이 값 없이 호출해 기존처럼 화면단에서 추린다
+  (같은 규칙이 양쪽에 있지만 경계는 서버가 쥔다).
+- **`?app=1` 화면 모드** — 어두운 여백·닫기 버튼·"지점 전체 리포트 보기" 링크 없이 전체 화면.
+  CRM에만 있는 "플로팅 버튼 → TODO 리스트 설정" 안내 문구도 뺀다(앱엔 그 버튼이 없다).
+- **검증(로컬)**: 유효 토큰 → 쿠키 발급·리다이렉트, 무효/누락 토큰 → 로그인 화면에 사유 표시.
+  리포트 세션으로 `/api/members`·`/api/dashboard/members`·`/api/revenue/summary`·트레이너
+  목록·TODO 설정 전부 403, `/dashboard`·`/members` 접근은 `/report-preview`로 튕김. 응답에
+  담당 트레이너 행만 실리는 것(요약 3명·만료·PT·대면·TODO) 확인. 관리자 세션은 지점 전체
+  298명/미배정 294명 그대로. 390px 뷰포트(headless Chrome)에서 가로 스크롤 없이 차트 4개
+  렌더되는 것까지 스크린샷으로 확인. 전 페이지 200, `./gradlew test` 통과.
+- **운영 배포 시 필요한 설정**: `APP_BACKEND_BASE_URL`(기본 `https://api.linkonfit.co.kr`).
+  lof-admin이 lof-backend로 아웃바운드 HTTP를 내는 첫 경로다 — 보안그룹/방화벽 확인 필요.
