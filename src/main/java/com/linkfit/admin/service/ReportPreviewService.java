@@ -2,6 +2,7 @@ package com.linkfit.admin.service;
 
 import com.linkfit.admin.domain.ReportTodoTemplate;
 import com.linkfit.admin.mapper.ReportPreviewMapper;
+import com.linkfit.admin.mapper.ReportTodoCheckMapper;
 import com.linkfit.admin.mapper.ReportTodoTemplateMapper;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,6 +40,7 @@ public class ReportPreviewService {
      * 조회 대상 스키마가 무엇이든 언제나 지금 쓰고 있는 DB에 있어야 한다.
      */
     private final ReportTodoTemplateMapper todoTemplateMapper;
+    private final ReportTodoCheckMapper todoCheckMapper;
 
     /**
      * 조회 대상 스키마 접두어. 비워두면 현재 접속 DB(=운영/로컬 실 데이터)를 그대로 읽는다.
@@ -48,9 +50,11 @@ public class ReportPreviewService {
     private String schema;
 
     public ReportPreviewService(ReportPreviewMapper mapper,
-                                ReportTodoTemplateMapper todoTemplateMapper) {
+                                ReportTodoTemplateMapper todoTemplateMapper,
+                                ReportTodoCheckMapper todoCheckMapper) {
         this.mapper = mapper;
         this.todoTemplateMapper = todoTemplateMapper;
+        this.todoCheckMapper = todoCheckMapper;
     }
 
     @PostConstruct
@@ -143,8 +147,10 @@ public class ReportPreviewService {
         out.put("lessons", lessons);
         out.put("unassigned", unassigned);
         out.put("holds", holds);
-        out.put("todos", buildTodoPreview(trainers, ptEstimates, unassigned,
-                                          todoTemplateMapper.findEnabledByGym(gymId)));
+        List<Map<String, Object>> todos = buildTodoPreview(
+                trainers, ptEstimates, unassigned, todoTemplateMapper.findEnabledByGym(gymId));
+        applyTodoChecks(todos, gymId, baseDate);
+        out.put("todos", todos);
         out.put("unavailable", unavailableSections());
 
         if (scopeTrainerId != null && !scopeTrainerId.isBlank()) {
@@ -183,6 +189,47 @@ public class ReportPreviewService {
         summary.put("onHold", null);
         out.put("summary", summary);
     }
+
+    /**
+     * 저장된 완료 체크를 TODO 목록에 얹는다. 체크는 <b>기준일마다 따로</b> 쌓이므로,
+     * 날짜를 바꾸면 그 날짜의 체크가 보인다.
+     */
+    @SuppressWarnings("unchecked")
+    private void applyTodoChecks(List<Map<String, Object>> todos, Long gymId, LocalDate baseDate) {
+        List<Map<String, Object>> rows = todoCheckMapper.findByGymAndDate(gymId, baseDate);
+        if (rows.isEmpty()) return;
+
+        java.util.Set<String> doneKeys = new java.util.HashSet<>();
+        for (Map<String, Object> r : rows) {
+            // tinyint(1)은 MyBatis가 Boolean으로 내려주지만, 드라이버/컬럼 타입에 따라
+            // 숫자로 올 수도 있어 둘 다 받는다.
+            Object done = r.get("done");
+            boolean isDone = Boolean.TRUE.equals(done) || toLong(done) == 1L;
+            if (isDone) {
+                doneKeys.add(asString(r.get("trainerId")) + "\u0000" + asString(r.get("itemKey")));
+            }
+        }
+        for (Map<String, Object> card : todos) {
+            String owner = todoCheckOwner(asString(card.get("trainerId")));
+            for (Map<String, Object> item : (List<Map<String, Object>>) card.get("items")) {
+                Object key = item.get("itemKey");
+                if (key != null && doneKeys.contains(owner + "\u0000" + key)) {
+                    item.put("done", true);
+                }
+            }
+        }
+    }
+
+    /**
+     * 체크를 누구 몫으로 저장할지. 트레이너가 없는 지점 공통 카드(담당 미배정 등)는
+     * {@code trainerId}가 null이라 그대로는 NOT NULL 컬럼에 넣을 수 없어 고정 키를 쓴다.
+     */
+    public static String todoCheckOwner(String trainerId) {
+        return (trainerId == null || trainerId.isBlank()) ? GYM_SCOPE_OWNER : trainerId;
+    }
+
+    /** 지점 공통 TODO의 소유자 키 — 실제 user_id와 겹치지 않도록 밑줄 두 개로 감쌌다. */
+    public static final String GYM_SCOPE_OWNER = "__GYM__";
 
     @SuppressWarnings("unchecked")
     private void retainTrainer(Map<String, Object> out, String key, String trainerId) {
@@ -245,25 +292,29 @@ public class ReportPreviewService {
 
             // 지점이 정한 매일 반복 항목 — 날짜와 무관하게 항상 맨 위에 들어간다.
             for (ReportTodoTemplate d : dailyItems) {
-                items.add(todo(d.getTitle(), "매일 반복 — TODO 리스트 설정", "매일"));
+                items.add(todo("tpl:" + d.getId(), d.getTitle(),
+                               "매일 반복 항목", "매일"));
             }
 
             long lessons = toLong(t.get("scheduledToday"));
             if (lessons > 0) {
-                items.add(todo("대면 수업 진행", lessons + "건 (PT·원포인트)", "가능"));
+                items.add(todo("auto:lessons", "대면 수업 진행",
+                               lessons + "건 (PT·원포인트)", "가능"));
             }
             long expiring = toLong(t.get("expiringMembers"));
             if (expiring > 0) {
-                items.add(todo("회원권 만료 대상 연락", expiring + "명", "가능"));
+                items.add(todo("auto:expiring", "회원권 만료 대상 연락",
+                               expiring + "명", "가능"));
             }
             long soon = ptEstimates.stream()
                     .filter(p -> trainerId.equals(asString(p.get("trainerId"))))
                     .filter(p -> Boolean.TRUE.equals(p.get("depletingSoon")))
                     .count();
             if (soon > 0) {
-                items.add(todo("PT 소진 임박 대상 연락", soon + "명", "가능"));
+                items.add(todo("auto:pt-soon", "PT 소진 임박 대상 연락",
+                               soon + "명", "가능"));
             }
-            items.add(todo("OT 상시 대상 확인", "OT 데이터 없음", "불가"));
+            items.add(todo(null, "OT 상시 대상 확인", "OT 데이터 없음", "불가"));
 
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("trainerId", trainerId);
@@ -275,7 +326,8 @@ public class ReportPreviewService {
         if (trainers.isEmpty() && !dailyItems.isEmpty()) {
             List<Map<String, Object>> items = new ArrayList<>();
             for (ReportTodoTemplate d : dailyItems) {
-                items.add(todo(d.getTitle(), "매일 반복 — TODO 리스트 설정", "매일"));
+                items.add(todo("tpl:" + d.getId(), d.getTitle(),
+                               "매일 반복 항목", "매일"));
             }
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("trainerId", null);
@@ -288,17 +340,30 @@ public class ReportPreviewService {
             row.put("trainerId", null);
             row.put("trainerName", "(담당 미배정 — 지점 공통)");
             row.put("items", List.of(
-                    todo("담당 트레이너 배정", unassigned.size() + "명 대기", "가능(자동배정은 미구현)")));
+                    todo("auto:unassigned", "담당 트레이너 배정",
+                         unassigned.size() + "명 대기", "가능(자동배정은 미구현)")));
             out.add(row);
         }
         return out;
     }
 
-    private Map<String, Object> todo(String title, String detail, String status) {
+    /**
+     * TODO 한 줄.
+     *
+     * @param itemKey 날짜가 바뀌어도 같은 항목으로 알아보는 키 — 완료 체크
+     *        ({@code report_todo_checks})가 이 값으로 붙는다. 제목을 키로 쓰면 항목 이름만
+     *        바꿔도 체크가 끊어지므로 쓰지 않는다. {@code "불가"} 항목은 체크 대상이 아니라
+     *        키가 없어도 된다.
+     */
+    private Map<String, Object> todo(String itemKey, String title, String detail, String status) {
         Map<String, Object> m = new LinkedHashMap<>();
+        m.put("itemKey", itemKey);
         m.put("title", title);
         m.put("detail", detail);
         m.put("status", status);
+        // 체크 가능 여부는 서버가 정한다 — "불가"는 아직 데이터 자체가 없는 항목이다.
+        m.put("checkable", itemKey != null && !"불가".equals(status));
+        m.put("done", false);
         return m;
     }
 

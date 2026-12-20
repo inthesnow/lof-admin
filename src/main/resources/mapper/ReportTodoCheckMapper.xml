@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  TODO 완료 체크 — report_todo_checks 전용.
+  이 파일이 건드리는 테이블은 그 하나뿐이다(개발 지시서: 신규 테이블은 report_ 접두어 전용,
+  원천 테이블은 SELECT만). 지점 스코핑은 모든 쿼리에 gym_id로 건다.
+-->
+<mapper namespace="com.linkfit.admin.mapper.ReportTodoCheckMapper">
+
+    <select id="findByGymAndDate" resultType="map">
+        SELECT trainer_id AS trainerId, item_key AS itemKey, done
+          FROM report_todo_checks
+         WHERE gym_id = #{gymId} AND todo_date = #{todoDate}
+    </select>
+
+    <!-- 같은 (지점, 트레이너, 날짜, 항목)이면 한 행을 계속 토글한다 — uq_report_todo_checks. -->
+    <insert id="upsert">
+        INSERT INTO report_todo_checks (gym_id, trainer_id, todo_date, item_key, done)
+        VALUES (#{gymId}, #{trainerId}, #{todoDate}, #{itemKey}, #{done})
+        ON DUPLICATE KEY UPDATE done = VALUES(done)
+    </insert>
+
+</mapper>

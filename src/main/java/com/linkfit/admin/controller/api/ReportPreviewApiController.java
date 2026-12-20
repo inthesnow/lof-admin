@@ -6,13 +6,19 @@ import com.linkfit.admin.service.ReportPreviewService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.linkfit.admin.mapper.ReportTodoCheckMapper;
+
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 분석 리포팅·TODO 시스템 미리보기 — <b>조회 전용</b>.
@@ -25,10 +31,17 @@ import java.util.Map;
 @RequestMapping("/api/report-preview")
 public class ReportPreviewApiController {
 
-    private final ReportPreviewService service;
+    /** 저장을 허용하는 계산형 항목 키 — 화면이 보내는 값을 그대로 믿지 않는다. */
+    private static final Set<String> AUTO_KEYS =
+            Set.of("auto:lessons", "auto:expiring", "auto:pt-soon", "auto:unassigned");
 
-    public ReportPreviewApiController(ReportPreviewService service) {
+    private final ReportPreviewService service;
+    private final ReportTodoCheckMapper todoCheckMapper;
+
+    public ReportPreviewApiController(ReportPreviewService service,
+                                      ReportTodoCheckMapper todoCheckMapper) {
         this.service = service;
+        this.todoCheckMapper = todoCheckMapper;
     }
 
     @GetMapping
@@ -50,6 +63,53 @@ public class ReportPreviewApiController {
      * 리포트 선택 메뉴(플로팅 버튼 → 트레이너별 리포트 보기)가 쓰는 트레이너 목록.
      * 리포트 본문과 같은 스키마·같은 지점 스코핑·같은 이름 마스킹 규칙을 따른다.
      */
+    /**
+     * TODO 완료 체크 — {@code report_todo_checks}에만 쓴다(원천 데이터는 건드리지 않는다).
+     *
+     * <p>앱(리포트 전용 세션)에서 들어오면 <b>누구 몫인지는 토큰에서만</b> 읽는다. 본문의
+     * {@code trainerId}는 무시한다 — 그러지 않으면 트레이너가 남의 TODO를 체크할 수 있다.
+     * 관리자 세션(지점 전체 리포트·앱 미리보기)은 본문 값을 쓴다.
+     */
+    @PostMapping("/todos/check")
+    public ApiResponse<Map<String, Object>> checkTodo(
+            @AuthenticationPrincipal CrmUserDetails principal,
+            @RequestBody Map<String, Object> body) {
+
+        String itemKey = body.get("itemKey") == null ? null : body.get("itemKey").toString().trim();
+        if (itemKey == null || !isAllowedKey(itemKey)) {
+            return ApiResponse.error("알 수 없는 TODO 항목입니다.");
+        }
+
+        LocalDate todoDate;
+        try {
+            Object raw = body.get("baseDate");
+            todoDate = raw == null ? LocalDate.now() : LocalDate.parse(raw.toString());
+        } catch (Exception e) {
+            return ApiResponse.error("기준일 형식이 올바르지 않습니다.");
+        }
+
+        String owner = principal.isReportScope()
+                ? principal.getReportTrainerId()
+                : ReportPreviewService.todoCheckOwner(
+                        body.get("trainerId") == null ? null : body.get("trainerId").toString());
+
+        boolean done = Boolean.TRUE.equals(body.get("done"));
+        todoCheckMapper.upsert(principal.getGymId(), owner, todoDate, itemKey, done);
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("itemKey", itemKey);
+        out.put("done", done);
+        return ApiResponse.ok(out);
+    }
+
+    /** {@code tpl:<숫자>} 또는 미리 정해둔 계산형 키만 받는다. */
+    private boolean isAllowedKey(String key) {
+        if (AUTO_KEYS.contains(key)) return true;
+        if (!key.startsWith("tpl:") || key.length() > 100) return false;
+        String id = key.substring(4);
+        return !id.isEmpty() && id.chars().allMatch(Character::isDigit);
+    }
+
     @GetMapping("/trainers")
     public ApiResponse<List<Map<String, Object>>> trainers(
             @AuthenticationPrincipal CrmUserDetails principal) {

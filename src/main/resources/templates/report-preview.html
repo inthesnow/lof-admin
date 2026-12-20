@@ -187,8 +187,8 @@
     </div>
 
     <!-- TODO 미리보기 -->
-    <div class="sec-head">
-        <div class="sec-title">출근체크 시 생성될 TODO <span class="sec-sub" id="todoHint">계산만 함 — 실제로 생성하지 않음 · 매일 반복 항목은 플로팅 버튼 → TODO 리스트 설정</span><span class="sec-sub" id="todoCount"></span></div>
+    <div class="sec-head" id="sec-todos">
+        <div class="sec-title" id="todoSecTitle">출근체크 시 생성될 TODO <span class="sec-sub" id="todoHint">계산만 함 — 실제로 생성하지 않음 · 매일 반복 항목은 플로팅 버튼 → TODO 리스트 설정</span><span class="sec-sub" id="todoCount"></span></div>
         <button type="button" class="btn-detail" data-target="d-todos" onclick="toggleDetail(this)">상세보기</button>
     </div>
     <div class="sec-detail" id="d-todos">
@@ -402,7 +402,19 @@ body.app .embed-close { display:none !important; }
     display:flex; align-items:center; justify-content:space-between; gap:8px;
     padding:6px 0; border-top:1px solid var(--border); font-size:12.5px;
 }
+.todo-item .t-main { flex:1; min-width:0; }
 .todo-item .t-detail { color:var(--text-muted); font-size:11.5px; }
+/* 완료 체크 — 손가락으로 누를 칸이라 터치 영역을 체크박스보다 넉넉히 잡는다. */
+.todo-check { display:flex; align-items:center; justify-content:center; flex:none;
+              width:30px; height:30px; margin:-4px 0; cursor:pointer; }
+.todo-check input { width:17px; height:17px; accent-color:var(--accent); cursor:pointer; }
+.todo-check-na { width:30px; flex:none; }
+.todo-item.done .t-main  { color:var(--text-muted); }
+.todo-item.done .t-title { text-decoration:line-through; }
+.todo-progress { float:right; font-weight:400; font-size:11px; color:var(--text-muted); }
+/* 맨 위로 올라온 TODO(트레이너 리포트)는 이 화면의 본론이라 조금 더 눈에 띄게 둔다.
+   지점 전체 리포트에서는 평범한 섹션 하나라 그대로 둔다. */
+.sec-head.lifted + .sec-detail .todo-card { border-color:var(--accent); }
 
 .blocked-wrap { padding:4px 24px 0; }
 .blocked-item {
@@ -742,14 +754,94 @@ function applyScopeChrome(x) {
     // 홀딩·담당 미배정은 지점 공통이라 트레이너 리포트에서는 숨긴다.
     [hold, unas, unasHead, unasBody].forEach(el => { if (el) el.style.display = 'none'; });
 
-    // 트레이너 리포트는 TODO를 보러 오는 화면이라 그 섹션만 기본으로 펼쳐 둔다.
-    const todoBox = document.getElementById('d-todos');
-    const todoBtn = document.querySelector('.btn-detail[data-target="d-todos"]');
-    if (todoBox && todoBtn && !todoBox.classList.contains('open')) {
-        todoBox.classList.add('open');
-        todoBtn.classList.add('on');
-        todoBtn.textContent = '접기';
+    // 트레이너 리포트는 TODO를 하러 오는 화면이다 — 맨 위로 올리고 항상 펼쳐 둔다.
+    liftTodoSection();
+}
+
+/**
+ * TODO 섹션을 요약 카드·차트보다 위로 옮기고 접기 버튼을 없앤다.
+ * 트레이너에게 이 화면의 본론은 "오늘 뭘 해야 하는가"이고, 숫자와 차트는 그 뒤에 보는 참고다.
+ */
+function liftTodoSection() {
+    const head = document.getElementById('sec-todos');
+    const box  = document.getElementById('d-todos');
+    const btn  = document.querySelector('.btn-detail[data-target="d-todos"]');
+    if (!head || !box) return;
+
+    const anchor = document.getElementById('srcBox');   // 데이터 출처 경고 바로 아래
+    if (anchor && head.previousElementSibling !== anchor) {
+        anchor.after(head);
+        head.after(box);
     }
+    head.classList.add('lifted');
+    box.classList.add('open');
+    if (btn) btn.remove();                               // 접을 일이 없다
+    const title = document.getElementById('todoSecTitle');
+    if (title) title.firstChild.textContent = 'TODO 리스트 ';
+    const hint = document.getElementById('todoHint');
+    if (hint) hint.textContent = '체크하면 완료로 저장됩니다 · 기준일마다 따로 기록';
+}
+
+function todoItemHtml(card, i) {
+    const chip = i.status === '불가'
+        ? '<span class="chip-na">불가</span>'
+        : (i.status === '가능' ? '<span class="chip-ok">가능</span>'
+        : (i.status === '매일' ? '<span class="chip-day">매일</span>'
+                              : `<span class="chip-warn">${esc(i.status)}</span>`));
+    // 체크할 수 없는 항목(아직 데이터 자체가 없는 "불가")은 칸을 비워 둔다 — 체크박스를
+    // 보여주고 눌러도 안 되게 하는 것보다 아예 없는 쪽이 덜 헷갈린다.
+    const box = i.checkable
+        ? `<label class="todo-check">
+               <input type="checkbox" ${i.done ? 'checked' : ''}
+                      data-owner="${esc(card.trainerId || '')}"
+                      data-key="${esc(i.itemKey)}">
+           </label>`
+        : '<span class="todo-check-na" aria-hidden="true"></span>';
+    return `<div class="todo-item${i.done ? ' done' : ''}">
+                ${box}
+                <div class="t-main"><span class="t-title">${esc(i.title)}</span>
+                     <div class="t-detail">${esc(i.detail)}</div></div>
+                <div>${chip}</div>
+            </div>`;
+}
+
+async function saveTodoCheck(cb) {
+    const item = cb.closest('.todo-item');
+    item.classList.toggle('done', cb.checked);
+    updateTodoProgress();
+    cb.disabled = true;
+    try {
+        const res = await fetch('/api/report-preview/todos/check', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+                trainerId: cb.dataset.owner || null,
+                itemKey:   cb.dataset.key,
+                baseDate:  document.getElementById('baseDate').value,
+                done:      cb.checked
+            })
+        });
+        const j = await res.json();
+        if (!j.success) throw new Error(j.message || '저장 실패');
+    } catch (err) {
+        // 저장이 안 됐는데 체크된 채로 두면 한 일로 착각한다 — 되돌리고 알린다.
+        cb.checked = !cb.checked;
+        item.classList.toggle('done', cb.checked);
+        updateTodoProgress();
+        alert('완료 표시를 저장하지 못했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+        cb.disabled = false;
+    }
+}
+
+function updateTodoProgress() {
+    document.querySelectorAll('.todo-card').forEach(card => {
+        const boxes = card.querySelectorAll('.todo-check input');
+        const done  = card.querySelectorAll('.todo-check input:checked').length;
+        const el    = card.querySelector('.todo-progress');
+        if (el) el.textContent = boxes.length ? `${done}/${boxes.length} 완료` : '';
+    });
 }
 
 function render(x) {
@@ -864,23 +956,20 @@ function render(x) {
                 <td>${l.memberId ? esc(l.memberName) : '<span class="na">미지정</span>'}</td>
             </tr>`).join('');
 
-    // TODO
+    // TODO — 체크박스로 완료 표시를 남길 수 있다(report_todo_checks에만 저장).
     const tw = x.todos || [];
     document.getElementById('todoWrap').innerHTML = tw.length === 0
         ? '<div style="color:var(--text-muted);font-size:13px;padding:8px 0">생성될 TODO가 없습니다.</div>'
         : tw.map(t => `
             <div class="todo-card">
-                <h4>${esc(t.trainerName)}${t.trainerId ? `<span>${esc(t.trainerId)}</span>` : ''}</h4>
-                ${(t.items || []).map(i => `
-                    <div class="todo-item">
-                        <div>${esc(i.title)}<div class="t-detail">${esc(i.detail)}</div></div>
-                        <div>${i.status === '불가'
-                                ? '<span class="chip-na">불가</span>'
-                                : (i.status === '가능' ? '<span class="chip-ok">가능</span>'
-                                : (i.status === '매일' ? '<span class="chip-day">매일</span>'
-                                                      : `<span class="chip-warn">${esc(i.status)}</span>`))}</div>
-                    </div>`).join('')}
+                <h4>${esc(t.trainerName)}${t.trainerId ? `<span>${esc(t.trainerId)}</span>` : ''}
+                    <span class="todo-progress" data-owner="${esc(t.trainerId || '')}"></span></h4>
+                ${(t.items || []).map(i => todoItemHtml(t, i)).join('')}
             </div>`).join('');
+    document.querySelectorAll('.todo-check input').forEach(cb => {
+        cb.addEventListener('change', () => saveTodoCheck(cb));
+    });
+    updateTodoProgress();
 
     // 담당 미배정
     const ub = document.getElementById('unassignedTbody');
