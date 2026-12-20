@@ -21,7 +21,7 @@
             </button>
             <div>
                 <h1 class="page-title">리포팅 미리보기</h1>
-                <div style="font-size:12px;color:var(--text-muted);margin-top:2px">
+                <div style="font-size:12px;color:var(--text-muted);margin-top:2px" id="scopeNote">
                     분석 리포팅·TODO 시스템이 실제 데이터로 어떤 모습이 되는지 확인하는 화면 — 조회 전용
                 </div>
             </div>
@@ -56,31 +56,31 @@
 
     <!-- 요약 카드 -->
     <div class="card-row">
-        <div class="summary-card"><div class="sc-val" id="sc-members">-</div><div class="sc-label">승인 회원</div></div>
+        <div class="summary-card"><div class="sc-val" id="sc-members">-</div><div class="sc-label" id="sc-members-label">승인 회원</div></div>
         <div class="summary-card warning"><div class="sc-val" id="sc-expiring">-</div><div class="sc-label">회원권 만료 대상</div></div>
         <div class="summary-card"><div class="sc-val" id="sc-pt">-</div><div class="sc-label">PT 잔여 보유자</div></div>
         <div class="summary-card success"><div class="sc-val" id="sc-lessons">-</div><div class="sc-label">기준일 대면 예정</div></div>
-        <div class="summary-card"><div class="sc-val" id="sc-hold">-</div><div class="sc-label">홀딩 중</div></div>
-        <div class="summary-card error"><div class="sc-val" id="sc-unassigned">-</div><div class="sc-label">담당 미배정</div></div>
+        <div class="summary-card" id="card-hold"><div class="sc-val" id="sc-hold">-</div><div class="sc-label">홀딩 중</div></div>
+        <div class="summary-card error" id="card-unassigned"><div class="sc-val" id="sc-unassigned">-</div><div class="sc-label">담당 미배정</div></div>
     </div>
 
     <!-- 첫 화면 — 차트 요약 (대시보드와 같은 Chart.js 사용) -->
     <div class="chart-grid">
         <div class="chart-card">
-            <div class="chart-title">담당 배정 현황
+            <div class="chart-title" id="chartTitle1">담당 배정 현황
                 <span class="chart-sub">승인 회원 기준</span></div>
             <div class="donut-box">
                 <canvas id="assignDonut"></canvas>
                 <div class="donut-mid">
                     <div class="donut-num" id="assignPct">-</div>
-                    <div class="donut-cap">배정률</div>
+                    <div class="donut-cap" id="assignCap">배정률</div>
                 </div>
             </div>
             <div class="chart-foot" id="assignFoot">-</div>
         </div>
 
         <div class="chart-card">
-            <div class="chart-title">트레이너별 담당 회원
+            <div class="chart-title" id="chartTitle2">트레이너별 담당 회원
                 <span class="chart-sub">trainer_members</span></div>
             <div class="bar-box"><canvas id="trainerBar"></canvas></div>
             <div class="chart-foot" id="trainerFoot">-</div>
@@ -196,7 +196,7 @@
     </div>
 
     <!-- 담당 미배정 -->
-    <div class="sec-head">
+    <div class="sec-head" id="sec-unassigned">
         <div class="sec-title">담당 트레이너 미배정 회원 <span class="sec-sub">두 경로 모두 없음</span><span class="sec-sub" id="unassignedCount"></span></div>
         <button type="button" class="btn-detail" data-target="d-unassigned" onclick="toggleDetail(this)">상세보기</button>
     </div>
@@ -414,6 +414,53 @@ let range = 'monthly';
 const embedMode = new URLSearchParams(location.search).get('embed') === '1';
 if (embedMode) document.body.classList.add('embed');
 
+// ── 리포트 종류 ──
+// view=trainer&trainerId=... 로 들어오면 그 트레이너의 리포트와 TODO만 보여준다.
+// API는 지점 단위로만 조회한다(다른 지점 id를 넘길 파라미터 자체를 두지 않는 설계) —
+// 트레이너 스코프는 내려온 행을 trainerId로 추려서 만든다. 서버에 새 쿼리를 추가하지 않는 쪽이
+// "조회 전용" 성격을 유지하는 데도 안전하다.
+const scopeTrainerId = (function () {
+    const q = new URLSearchParams(location.search);
+    return q.get('view') === 'trainer' ? (q.get('trainerId') || '') : '';
+})();
+const trainerScope = scopeTrainerId !== '';
+
+/** 같은 응답에서 이 트레이너 몫만 추려낸다. */
+function scopeToTrainer(x) {
+    const id = scopeTrainerId;
+    const mine = r => String(r.trainerId ?? '') === id;
+    const me = (x.trainers || []).find(mine) || null;
+
+    const y = Object.assign({}, x);
+    y.trainerRow  = me;
+    y.trainers    = me ? [me] : [];
+    y.expiring    = (x.expiring || []).filter(mine);
+    y.ptEstimates = (x.ptEstimates || []).filter(mine);
+    y.lessons     = (x.lessons || []).filter(mine);
+    y.todos       = (x.todos || []).filter(mine);
+    // 담당 미배정은 지점 공통 항목이고, 홀딩 목록엔 담당 트레이너 정보가 없어 가를 수 없다.
+    y.unassigned  = [];
+    y.holds       = [];
+    y.summary = {
+        approvedMembers: me ? (me.assignedByTm ?? 0) : 0,
+        expiringMembers: me ? (me.expiringMembers ?? 0) : 0,
+        ptHolders:       me ? (me.ptHolders ?? 0) : 0,
+        scheduledToday:  me ? (me.scheduledToday ?? 0) : 0,
+        onHold:          null
+    };
+    return y;
+}
+
+/** 트레이너 리포트에서 관리자(지점 전체) 리포트로 전환 — 기준일·집계 범위는 유지한다. */
+function switchToAdminReport() {
+    const q = new URLSearchParams();
+    if (embedMode) q.set('embed', '1');
+    const b = document.getElementById('baseDate').value;
+    if (b) q.set('baseDate', b);
+    q.set('range', range);
+    location.href = '/report-preview?' + q.toString();
+}
+
 function closeEmbed() {
     if (embedMode) window.parent.postMessage('reportPreviewClosed', window.location.origin);
     else window.location.href = '/dashboard';
@@ -477,6 +524,52 @@ function drawBar(key, canvasId, labels, values, color, horizontal) {
 }
 
 function renderCharts(x) {
+    if (trainerScope) { renderTrainerCharts(x); return; }
+    document.getElementById('chartTitle1').innerHTML =
+        '담당 배정 현황 <span class="chart-sub">승인 회원 기준</span>';
+    document.getElementById('chartTitle2').innerHTML =
+        '트레이너별 담당 회원 <span class="chart-sub">trainer_members</span>';
+    document.getElementById('assignCap').textContent = '배정률';
+    renderGymCharts(x);
+    renderExpiryCharts(x);
+}
+
+/**
+ * 트레이너 리포트의 첫 두 장. 지점 전체의 "배정률"과 "트레이너별 비교"는 한 사람짜리
+ * 리포트에서 의미가 없어, 담당 회원 구성과 본인 지표 네 개로 바꿔 그린다.
+ */
+function renderTrainerCharts(x) {
+    const s  = x.summary || {};
+    const assigned = s.approvedMembers ?? 0;
+    const ptHold   = s.ptHolders ?? 0;
+    const noPt     = Math.max(assigned - ptHold, 0);
+
+    document.getElementById('chartTitle1').innerHTML =
+        '담당 회원 구성 <span class="chart-sub">PT 잔여 보유 여부</span>';
+    drawDonut('assign', 'assignDonut', ['PT 잔여 보유', 'PT 없음'], [ptHold, noPt],
+              ['#10B981', '#E5E7EB']);
+    document.getElementById('assignPct').textContent = assigned;
+    document.getElementById('assignCap').textContent = '담당 회원';
+    document.getElementById('assignFoot').innerHTML = assigned
+        ? `PT 잔여 보유 <b>${ptHold}명</b> · PT 없음 <b>${noPt}명</b>`
+        : '담당으로 지정된 회원이 없습니다.';
+
+    document.getElementById('chartTitle2').innerHTML =
+        '이 트레이너의 지표 <span class="chart-sub">집계 구간 기준</span>';
+    drawBar('trainer', 'trainerBar',
+            ['담당 회원', '만료 대상', 'PT 보유', '대면 예정'],
+            [assigned, s.expiringMembers ?? 0, ptHold, s.scheduledToday ?? 0],
+            '#3B82F6', false);
+    const row = x.trainerRow;
+    document.getElementById('trainerFoot').innerHTML = row
+        ? `담당 지정 두 경로 — <code>trainer_members</code> ${row.assignedByTm ?? 0}명 ·
+           <code>user_profiles</code> ${row.assignedByProfile ?? 0}명`
+        : '이 계정 id로 지점 내 트레이너를 찾지 못했습니다.';
+
+    renderExpiryCharts(x);
+}
+
+function renderGymCharts(x) {
     const s  = x.summary || {};
     const un = (x.unassigned || []).length;
     const total = s.approvedMembers ?? 0;
@@ -502,6 +595,9 @@ function renderCharts(x) {
         document.getElementById('trainerFoot').textContent = '이 지점에 트레이너가 없습니다.';
     }
 
+}
+
+function renderExpiryCharts(x) {
     // ③ 만료까지 남은 기간 — daysFromRangeStart를 구간별로 묶는다
     const ex = x.expiring || [];
     const buckets = [
@@ -585,7 +681,49 @@ async function load() {
     }
 }
 
+/** 리포트 종류에 따라 제목·요약 카드·지점 공통 섹션의 노출을 맞춘다. */
+function applyScopeChrome(x) {
+    const hold = document.getElementById('card-hold');
+    const unas = document.getElementById('card-unassigned');
+    const unasHead = document.getElementById('sec-unassigned');
+    const unasBody = document.getElementById('d-unassigned');
+
+    if (!trainerScope) {
+        document.querySelector('.page-title').textContent = '리포팅 미리보기';
+        document.getElementById('scopeNote').innerHTML =
+            '지점 전체 리포트 — 분석 리포팅·TODO 시스템이 실제 데이터로 어떤 모습이 되는지 확인하는 화면 · 조회 전용';
+        document.getElementById('sc-members-label').textContent = '승인 회원';
+        [hold, unas, unasHead, unasBody].forEach(el => { if (el) el.style.display = ''; });
+        return;
+    }
+
+    const row = x.trainerRow;
+    document.querySelector('.page-title').textContent = '트레이너 리포트';
+    document.getElementById('scopeNote').innerHTML = row
+        ? `<b>${esc(row.trainerName)}</b> <span style="color:var(--text-muted)">${esc(row.trainerId)}</span>
+           의 담당 회원만 추린 리포트와 TODO · 조회 전용
+           &nbsp;<a href="javascript:void(0)" onclick="switchToAdminReport()"
+                   style="color:var(--accent);font-weight:600">지점 전체 리포트 보기</a>`
+        : `<b>${esc(scopeTrainerId)}</b> — 이 계정 id로 지점 내 트레이너를 찾지 못했습니다.
+           &nbsp;<a href="javascript:void(0)" onclick="switchToAdminReport()"
+                   style="color:var(--accent);font-weight:600">지점 전체 리포트 보기</a>`;
+    document.getElementById('sc-members-label').textContent = '담당 회원';
+    // 홀딩·담당 미배정은 지점 공통이라 트레이너 리포트에서는 숨긴다.
+    [hold, unas, unasHead, unasBody].forEach(el => { if (el) el.style.display = 'none'; });
+
+    // 트레이너 리포트는 TODO를 보러 오는 화면이라 그 섹션만 기본으로 펼쳐 둔다.
+    const todoBox = document.getElementById('d-todos');
+    const todoBtn = document.querySelector('.btn-detail[data-target="d-todos"]');
+    if (todoBox && todoBtn && !todoBox.classList.contains('open')) {
+        todoBox.classList.add('open');
+        todoBtn.classList.add('on');
+        todoBtn.textContent = '접기';
+    }
+}
+
 function render(x) {
+    if (trainerScope) x = scopeToTrainer(x);
+    applyScopeChrome(x);
     document.getElementById('baseDate').value = x.baseDate;
     document.getElementById('rangeHint').textContent =
         `집계 구간 ${x.rangeStart} ~ ${x.rangeEnd}`;

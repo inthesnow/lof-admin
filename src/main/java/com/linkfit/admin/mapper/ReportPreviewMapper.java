@@ -35,6 +35,17 @@ public interface ReportPreviewMapper {
                                        @Param("rangeStart") LocalDate rangeStart,
                                        @Param("rangeEnd") LocalDate rangeEnd);
 
+    /**
+     * 리포트 선택 메뉴에 쓸 트레이너 목록 — 집계 없이 id/이름/담당 인원만.
+     *
+     * <p>지점의 트레이너 판별은 {@code findTrainerSummary}와 똑같은 합집합({@code trainersInGym})을
+     * 쓴다. 관리자 쪽 트레이너 드롭다운({@code /api/members/trainer-options})을 그대로 쓰지 않는
+     * 이유는, 그쪽이 <b>현재 접속 DB</b>를 읽어서 미리보기가 보고 있는 스키마
+     * ({@code report.preview.schema})와 트레이너 id 집합이 어긋날 수 있기 때문이다.
+     */
+    List<Map<String, Object>> findTrainerList(@Param("schema") String schema,
+                                              @Param("gymId") Long gymId);
+
     /** 트레이너별 집계 — 담당 인원(이중 구조 양쪽), 만료 대상, 금일 대면, PT 보유자. */
     List<Map<String, Object>> findTrainerSummary(@Param("schema") String schema,
                                                  @Param("gymId") Long gymId,

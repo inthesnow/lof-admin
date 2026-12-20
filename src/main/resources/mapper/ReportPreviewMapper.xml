@@ -74,6 +74,17 @@
          WHERE u.role = 'TRAINER'
     </sql>
 
+    <!-- 리포트 선택 메뉴용 — 집계 서브쿼리 없이 목록만. 메뉴를 여는 데 쓰이므로 가볍게 둔다. -->
+    <select id="findTrainerList" resultType="map">
+        SELECT tr.trainer_id AS trainerId,
+               up.name       AS trainerName,
+               (SELECT COUNT(*) FROM ${schema}trainer_members tm
+                 WHERE tm.trainer_id = tr.trainer_id) AS assignedMembers
+          FROM (<include refid="trainersInGym"/>) tr
+          LEFT JOIN ${schema}user_profiles up ON up.user_id = tr.trainer_id
+         ORDER BY up.name, tr.trainer_id
+    </select>
+
     <select id="findTrainerSummary" resultType="map">
         SELECT tr.trainer_id AS trainerId,
                up.name       AS trainerName,

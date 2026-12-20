@@ -775,3 +775,100 @@ tbody td:first-child { color: var(--text-primary); font-weight: 500; }
 .agent-frame-wrap { display: none; position: fixed; inset: 0; z-index: 300; }
 .agent-frame-wrap.open { display: block; }
 .agent-frame-wrap iframe { width: 100%; height: 100%; border: none; }
+
+/* ── 플로팅 버튼의 리포트 종류 선택 메뉴 ──
+   버튼을 누르면 바로 리포트를 띄우지 않고 먼저 종류를 고른다.
+   "트레이너별 리포트 보기"에 올리면 트레이너 목록이 옆으로 펼쳐진다. */
+.fab-menu {
+    display: none;
+    position: fixed;
+    right: 24px;
+    bottom: 88px;
+    z-index: 95;
+    width: 236px;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(17, 24, 39, .18);
+}
+.fab-menu.open { display: block; }
+.fab-menu-title {
+    padding: 7px 10px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .4px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+.fab-menu-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 11px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+}
+.fab-menu-item:hover { background: var(--surface-up); }
+.fab-menu-item .fab-menu-sub {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+}
+.fab-menu-item .fab-menu-arrow { flex: none; color: var(--text-muted); }
+
+/* 트레이너 목록 — 부모에 올리거나 키보드 포커스가 들어오면 왼쪽으로 펼쳐진다.
+   메뉴와 목록 사이에 틈이 있으면 마우스가 지나가는 동안 닫히므로 붙여 둔다. */
+.fab-submenu {
+    display: none;
+    position: absolute;
+    right: calc(100% + 6px);
+    bottom: -6px;
+    width: 232px;
+    max-height: 340px;
+    overflow-y: auto;
+    padding: 6px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(17, 24, 39, .18);
+}
+.fab-menu-item:hover .fab-submenu,
+.fab-menu-item:focus-within .fab-submenu,
+.fab-submenu.open { display: block; }
+.fab-submenu-empty { padding: 12px 11px; font-size: 12px; color: var(--text-muted); }
+.fab-trainer-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 11px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    font-size: 13px;
+    color: var(--text-primary);
+    text-align: left;
+    cursor: pointer;
+}
+.fab-trainer-item:hover { background: var(--surface-up); }
+.fab-trainer-item .ft-name { font-weight: 600; }
+.fab-trainer-item .ft-id   { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+.fab-trainer-item .ft-cnt  { flex: none; font-size: 11px; color: var(--text-muted); }
+
+@media (max-width: 768px) {
+    .fab-menu { right: 16px; bottom: 74px; width: calc(100vw - 32px); max-width: 260px; }
+    .fab-submenu { right: auto; left: 0; bottom: auto; top: calc(100% + 6px); width: 100%; }
+}

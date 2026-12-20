@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -39,5 +40,15 @@ public class ReportPreviewApiController {
 
         LocalDate base = baseDate != null ? baseDate : LocalDate.now();
         return ApiResponse.ok(service.build(principal.getGymId(), base, range));
+    }
+
+    /**
+     * 리포트 선택 메뉴(플로팅 버튼 → 트레이너별 리포트 보기)가 쓰는 트레이너 목록.
+     * 리포트 본문과 같은 스키마·같은 지점 스코핑·같은 이름 마스킹 규칙을 따른다.
+     */
+    @GetMapping("/trainers")
+    public ApiResponse<List<Map<String, Object>>> trainers(
+            @AuthenticationPrincipal CrmUserDetails principal) {
+        return ApiResponse.ok(service.trainerOptions(principal.getGymId()));
     }
 }

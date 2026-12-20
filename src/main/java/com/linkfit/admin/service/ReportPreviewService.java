@@ -53,6 +53,17 @@ public class ReportPreviewService {
         }
     }
 
+    /**
+     * 리포트 선택 메뉴용 트레이너 목록. 이름은 리포트 본문과 같은 규칙으로 마스킹하고,
+     * 관리자가 서로 구분할 수 있도록 계정 id({@code trainerId})를 함께 내려준다
+     * (리포트 표에서도 이미 계정 id로 식별하고 있다).
+     */
+    public List<Map<String, Object>> trainerOptions(Long gymId) {
+        List<Map<String, Object>> rows = mapper.findTrainerList(schema, gymId);
+        rows.forEach(r -> maskInPlace(r, "trainerName"));
+        return rows;
+    }
+
     /** 미리보기 전체 데이터. rangeType: daily | weekly | monthly */
     public Map<String, Object> build(Long gymId, LocalDate baseDate, String rangeType) {
         LocalDate rangeStart;
