@@ -776,6 +776,50 @@ tbody td:first-child { color: var(--text-primary); font-weight: 500; }
 .agent-frame-wrap.open { display: block; }
 .agent-frame-wrap iframe { width: 100%; height: 100%; border: none; }
 
+/* ── 트레이너 앱에서 보기 ── */
+/* 폭은 390px(앱 WebView 기준)로 고정한다 — 반응형 분기를 가르는 건 폭이라 이 값이 맞아야
+   앱과 같은 레이아웃이 나온다. 높이는 화면에 맞춰 줄이므로 실제 기기보다 짧을 수 있고,
+   그만큼 스크롤이 더 생기는 것 외엔 레이아웃에 영향을 주지 않는다. */
+.app-preview-wrap {
+    display: none; position: fixed; inset: 0; z-index: 320;
+    background: rgba(17,24,39,.55); padding: 24px; box-sizing: border-box;
+    align-items: center; justify-content: center;
+}
+.app-preview-wrap.open { display: flex; }
+.app-preview-box {
+    display: flex; flex-direction: column; gap: 12px;
+    max-height: 100%; align-items: stretch;
+}
+.app-preview-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 10px 12px;
+}
+.app-preview-title { font-size: 13px; font-weight: 700; color: var(--text-primary); }
+.app-preview-sub   { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+.app-preview-phone {
+    width: 390px; height: min(844px, calc(100vh - 210px)); min-height: 360px;
+    border: 10px solid #1C2333; border-radius: 34px; overflow: hidden;
+    background: var(--bg); box-shadow: 0 24px 60px rgba(17,24,39,.4);
+    box-sizing: content-box; align-self: center;
+}
+.app-preview-phone iframe { width: 100%; height: 100%; border: none; display: block; }
+.app-preview-foot {
+    width: 410px; align-self: center; box-sizing: border-box;
+    font-size: 11px; line-height: 1.5; color: var(--text-secondary);
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 11px;
+}
+@media (max-width: 520px) {
+    /* 관리자가 휴대폰으로 보고 있으면 틀을 씌울 공간이 없다 — 테두리만 없앤다. */
+    .app-preview-wrap { padding: 10px; }
+    .app-preview-phone {
+        width: 100%; max-width: 390px; border-width: 0; border-radius: 12px;
+        height: calc(100vh - 190px);
+    }
+    .app-preview-foot { width: 100%; max-width: 390px; }
+}
+
 /* ── 플로팅 버튼의 리포트 종류 선택 메뉴 ──
    버튼을 누르면 바로 리포트를 띄우지 않고 먼저 종류를 고른다.
    "트레이너별 리포트 보기"에 올리면 트레이너 목록이 옆으로 펼쳐진다. */

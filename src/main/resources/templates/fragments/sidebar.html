@@ -175,6 +175,14 @@
             <div class="fab-submenu-empty" id="fabSubmenuState">불러오는 중…</div>
         </div>
     </div>
+    <div class="fab-menu-item" id="fabAppItem" tabindex="0" role="button" aria-haspopup="true">
+        <span>트레이너 앱에서 보기<span class="fab-menu-sub">앱 WebView와 같은 화면 — 390px 틀로 확인</span></span>
+        <svg class="fab-menu-arrow" viewBox="0 0 24 24" fill="currentColor" width="16" height="16"
+             aria-hidden="true"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+        <div class="fab-submenu" id="fabAppSubmenu">
+            <div class="fab-submenu-empty" id="fabAppSubmenuState">불러오는 중…</div>
+        </div>
+    </div>
     <button type="button" class="fab-menu-item" id="fabTodoItem">
         <span>TODO 리스트 설정<span class="fab-menu-sub">매일 반복할 항목 — 체크한 것만 자동 추가</span></span>
     </button>
@@ -217,6 +225,32 @@
     <iframe id="agentFrame" title="리포팅 에이전트 미리보기"></iframe>
 </div>
 
+<!-- 트레이너 앱에서 보기 — 앱 WebView가 띄우는 것과 똑같은 화면(?app=1)을 휴대폰 폭(390px)
+     틀에 넣어 보여준다. 앱을 빌드해 기기에 올리지 않고도 레이아웃을 확인하려는 용도다.
+     실제 앱은 /report-preview/app 를 거쳐 리포트 전용 세션으로 들어오지만, 여기서는 관리자
+     세션 그대로 열기 때문에 그 진입·권한 단계는 재현되지 않는다(화면만 동일). -->
+<div class="app-preview-wrap" id="appPreviewWrap" th:if="${activePage != 'report-preview'}">
+    <div class="app-preview-box">
+        <div class="app-preview-head">
+            <div>
+                <div class="app-preview-title">트레이너 앱에서 보기</div>
+                <div class="app-preview-sub" id="appPreviewSub"></div>
+            </div>
+            <button type="button" class="modal-close" onclick="closeAppPreview()"
+                    title="닫기" aria-label="닫기">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+        </div>
+        <div class="app-preview-phone">
+            <iframe id="appPreviewFrame" title="트레이너 앱 화면 미리보기"></iframe>
+        </div>
+        <div class="app-preview-foot">
+            앱에서는 홈의 <b>내 리포트</b> 버튼으로 들어오며, 그 세션은 이 리포트 밖의 CRM
+            화면에는 접근할 수 없습니다. 이 미리보기는 관리자 세션으로 열려 <b>화면만</b> 같습니다.
+        </div>
+    </div>
+</div>
+
 <!-- 2차 비밀번호 확인 모달 (잠긴 메뉴 진입 시) -->
 <div class="modal-overlay" id="lockUnlockModal">
     <div class="modal" style="max-width:360px">
@@ -250,6 +284,8 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
     if (fabMenu) fabMenu.remove();
     const ttModal = document.getElementById('todoTemplateModal');
     if (ttModal) ttModal.remove();
+    const apWrap = document.getElementById('appPreviewWrap');
+    if (apWrap) apWrap.remove();
 }
 
 function doLogout() {
@@ -274,6 +310,36 @@ function closeAgentModal() {
     document.getElementById('agentFrame').src = 'about:blank';
     document.body.style.overflow = '';
 }
+
+// ── 트레이너 앱에서 보기 ──
+// 앱 WebView가 여는 것과 같은 ?app=1 화면을 휴대폰 폭 틀에 넣어 보여준다. 앱이 거치는
+// 진입점(/report-preview/app)은 앱 JWT를 요구하므로 여기서는 쓰지 않는다 — 관리자 세션으로
+// 리포트를 바로 열고, 화면 모드만 앱과 동일하게 맞춘다.
+function openAppPreview(trainerId, label) {
+    const wrap = document.getElementById('appPreviewWrap');
+    if (!wrap) return;
+    closeFabMenu();
+    document.getElementById('appPreviewSub').textContent = label || trainerId;
+    document.getElementById('appPreviewFrame').src =
+        '/report-preview?app=1&view=trainer&trainerId=' + encodeURIComponent(trainerId);
+    wrap.classList.add('open');
+    document.body.style.overflow = 'hidden';
+}
+function closeAppPreview() {
+    const wrap = document.getElementById('appPreviewWrap');
+    if (!wrap) return;
+    wrap.classList.remove('open');
+    document.getElementById('appPreviewFrame').src = 'about:blank';
+    document.body.style.overflow = '';
+}
+// 틀 바깥(어두운 여백)을 누르면 닫는다. 리포트 팝업과 달리 안쪽은 앱 화면이라
+// 자기 자신을 닫는 버튼이 없으므로 이 경로가 필요하다.
+(function () {
+    const wrap = document.getElementById('appPreviewWrap');
+    if (wrap) wrap.addEventListener('mousedown', (e) => {
+        if (e.target === wrap) closeAppPreview();
+    });
+})();
 window.addEventListener('message', (e) => {
     if (e.origin !== window.location.origin) return;
     if (e.data === 'reportPreviewClosed') closeAgentModal();
@@ -283,7 +349,9 @@ document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     const tt = document.getElementById('todoTemplateModal');
     const wrap = document.getElementById('agentFrameWrap');
+    const ap = document.getElementById('appPreviewWrap');
     if (tt && tt.classList.contains('open')) closeTodoTemplateModal();
+    else if (ap && ap.classList.contains('open')) closeAppPreview();
     else if (wrap && wrap.classList.contains('open')) closeAgentModal();
     else closeFabMenu();
 });
@@ -493,45 +561,65 @@ function closeFabMenu() {
     document.getElementById('fabTodoItem')
             .addEventListener('click', () => openTodoTemplateModal());
 
-    // 트레이너 목록은 처음 펼칠 때 한 번만 불러온다.
-    const trainerItem = document.getElementById('fabTrainerItem');
-    let trainersLoaded = false;
-    async function loadTrainers() {
-        if (trainersLoaded) return;
-        trainersLoaded = true;
-        const sub   = document.getElementById('fabSubmenu');
-        const state = document.getElementById('fabSubmenuState');
-        try {
-            const res = await fetch('/api/report-preview/trainers', { credentials: 'include' });
-            const j   = await res.json();
-            const rows = j.success ? (j.data || []) : [];
-            if (!rows.length) {
-                state.textContent = '이 지점에 트레이너가 없습니다.';
-                return;
-            }
-            // 이름은 리포트와 같은 규칙으로 마스킹돼 내려오므로 계정 id를 함께 보여준다.
-            sub.innerHTML = rows.map(t => `
-                <button type="button" class="fab-trainer-item" data-trainer-id="${fabEsc(t.trainerId)}">
-                    <span><span class="ft-name">${fabEsc(t.trainerName)}</span>
-                          <span class="ft-id">${fabEsc(t.trainerId)}</span></span>
-                    <span class="ft-cnt">${Number(t.assignedMembers) || 0}명</span>
-                </button>`).join('');
-            sub.querySelectorAll('.fab-trainer-item').forEach(b => {
-                b.addEventListener('click', () => openAgentModal('trainer', b.dataset.trainerId));
-            });
-        } catch (err) {
-            trainersLoaded = false; // 실패했으면 다음에 다시 시도한다
-            state.textContent = '트레이너 목록을 불러오지 못했습니다.';
+    // 트레이너 목록은 처음 펼칠 때 한 번만 불러오고, 두 하위 메뉴(리포트 / 앱에서 보기)가
+    // 같은 응답을 나눠 쓴다 — 같은 목록을 두 번 받을 이유가 없다.
+    let trainersPromise = null;
+    function fetchTrainers() {
+        if (!trainersPromise) {
+            trainersPromise = fetch('/api/report-preview/trainers', { credentials: 'include' })
+                .then(r => r.json())
+                .then(j => (j.success ? (j.data || []) : []))
+                .catch(err => { trainersPromise = null; throw err; });  // 실패하면 다음에 다시 시도
         }
+        return trainersPromise;
     }
-    trainerItem.addEventListener('mouseenter', loadTrainers);
-    trainerItem.addEventListener('focusin', loadTrainers);
-    // 터치 기기엔 hover가 없어서 탭으로도 펼쳐지게 한다.
-    trainerItem.addEventListener('click', (e) => {
-        if (e.target.closest('.fab-trainer-item')) return;
-        loadTrainers();
-        document.getElementById('fabSubmenu').classList.toggle('open');
-    });
+
+    // subId/stateId 하위 메뉴를 트레이너 목록으로 채우고, 고르면 onPick(id, 라벨)을 부른다.
+    function wireTrainerSubmenu(itemId, subId, stateId, onPick) {
+        const item = document.getElementById(itemId);
+        if (!item) return;
+        let filled = false;
+        async function fill() {
+            if (filled) return;
+            filled = true;
+            const sub   = document.getElementById(subId);
+            const state = document.getElementById(stateId);
+            try {
+                const rows = await fetchTrainers();
+                if (!rows.length) {
+                    state.textContent = '이 지점에 트레이너가 없습니다.';
+                    return;
+                }
+                // 이름은 리포트와 같은 규칙으로 마스킹돼 내려오므로 계정 id를 함께 보여준다.
+                sub.innerHTML = rows.map(t => `
+                    <button type="button" class="fab-trainer-item" data-trainer-id="${fabEsc(t.trainerId)}"
+                            data-label="${fabEsc(t.trainerName)} ${fabEsc(t.trainerId)}">
+                        <span><span class="ft-name">${fabEsc(t.trainerName)}</span>
+                              <span class="ft-id">${fabEsc(t.trainerId)}</span></span>
+                        <span class="ft-cnt">${Number(t.assignedMembers) || 0}명</span>
+                    </button>`).join('');
+                sub.querySelectorAll('.fab-trainer-item').forEach(b => {
+                    b.addEventListener('click', () => onPick(b.dataset.trainerId, b.dataset.label));
+                });
+            } catch (err) {
+                filled = false;
+                state.textContent = '트레이너 목록을 불러오지 못했습니다.';
+            }
+        }
+        item.addEventListener('mouseenter', fill);
+        item.addEventListener('focusin', fill);
+        // 터치 기기엔 hover가 없어서 탭으로도 펼쳐지게 한다.
+        item.addEventListener('click', (e) => {
+            if (e.target.closest('.fab-trainer-item')) return;
+            fill();
+            document.getElementById(subId).classList.toggle('open');
+        });
+    }
+
+    wireTrainerSubmenu('fabTrainerItem', 'fabSubmenu', 'fabSubmenuState',
+                       (id) => openAgentModal('trainer', id));
+    wireTrainerSubmenu('fabAppItem', 'fabAppSubmenu', 'fabAppSubmenuState',
+                       (id, label) => openAppPreview(id, label));
 
     // 메뉴 밖을 누르면 닫는다(버튼 자신은 위 토글이 처리).
     document.addEventListener('click', (e) => {
@@ -578,6 +666,8 @@ function fabEsc(s) {
             if (fabMenu) fabMenu.remove();
             const ttModal = document.getElementById('todoTemplateModal');
             if (ttModal) ttModal.remove();
+            const apWrap = document.getElementById('appPreviewWrap');
+            if (apWrap) apWrap.remove();
         }
         lockedCategoryList = j.data.lockedCategories || [];
         setupLockedNavItems(lockedCategoryList);
