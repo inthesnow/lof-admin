@@ -6,6 +6,7 @@
     <title>링크온핏 CRM — 리포팅 미리보기</title>
     <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
     <link rel="stylesheet" th:href="@{/css/common.css}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
@@ -25,6 +26,10 @@
                 </div>
             </div>
         </div>
+        <button type="button" class="embed-close" id="embedClose" onclick="closeEmbed()"
+                title="닫기" aria-label="닫기">
+            <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
     </header>
 
     <!-- 조회 조건 -->
@@ -59,8 +64,60 @@
         <div class="summary-card error"><div class="sc-val" id="sc-unassigned">-</div><div class="sc-label">담당 미배정</div></div>
     </div>
 
+    <!-- 첫 화면 — 차트 요약 (대시보드와 같은 Chart.js 사용) -->
+    <div class="chart-grid">
+        <div class="chart-card">
+            <div class="chart-title">담당 배정 현황
+                <span class="chart-sub">승인 회원 기준</span></div>
+            <div class="donut-box">
+                <canvas id="assignDonut"></canvas>
+                <div class="donut-mid">
+                    <div class="donut-num" id="assignPct">-</div>
+                    <div class="donut-cap">배정률</div>
+                </div>
+            </div>
+            <div class="chart-foot" id="assignFoot">-</div>
+        </div>
+
+        <div class="chart-card">
+            <div class="chart-title">트레이너별 담당 회원
+                <span class="chart-sub">trainer_members</span></div>
+            <div class="bar-box"><canvas id="trainerBar"></canvas></div>
+            <div class="chart-foot" id="trainerFoot">-</div>
+        </div>
+
+        <div class="chart-card">
+            <div class="chart-title">만료까지 남은 기간
+                <span class="chart-sub">집계 구간 내 만료 대상</span></div>
+            <div class="bar-box"><canvas id="expiryBar"></canvas></div>
+            <div class="chart-foot" id="expiryFoot">-</div>
+        </div>
+
+        <div class="chart-card">
+            <div class="chart-title">만료 대상 상품 구성
+                <span class="chart-sub">이용권 유형별</span></div>
+            <div class="donut-box">
+                <canvas id="typeDonut"></canvas>
+                <div class="donut-mid">
+                    <div class="donut-num" id="typeTotal">-</div>
+                    <div class="donut-cap">건</div>
+                </div>
+            </div>
+            <div class="chart-foot" id="typeFoot">-</div>
+        </div>
+    </div>
+
+    <div class="detail-lead">
+        아래는 회원 단위 상세입니다. 이름이 들어가는 목록이라 기본적으로 접어 두었고,
+        필요한 항목만 <b>상세보기</b>로 펼쳐 보세요.
+    </div>
+
     <!-- 트레이너별 -->
-    <div class="sec-title">트레이너별 예상 세일즈 <span class="sec-sub">RPT_SALES_EXPECTED</span></div>
+    <div class="sec-head">
+        <div class="sec-title">트레이너별 예상 세일즈 <span class="sec-sub">RPT_SALES_EXPECTED</span><span class="sec-sub" id="trainerCount"></span></div>
+        <button type="button" class="btn-detail" data-target="d-trainers" onclick="toggleDetail(this)">상세보기</button>
+    </div>
+    <div class="sec-detail" id="d-trainers">
     <div class="table-wrap">
         <table>
             <thead>
@@ -79,11 +136,14 @@
         </table>
     </div>
     <div class="drift-note" id="driftNote"></div>
+    </div>
 
     <!-- 회원권 만료 대상자 -->
-    <div class="sec-title">회원권 만료 대상자
-        <span class="sec-sub">재등록자 제외 · PT 제외</span>
-        <span class="sec-sub" id="expiringCount"></span></div>
+    <div class="sec-head">
+        <div class="sec-title">회원권 만료 대상자 <span class="sec-sub">재등록자 제외 · PT 제외</span><span class="sec-sub" id="expiringCount"></span></div>
+        <button type="button" class="btn-detail" data-target="d-expiring" onclick="toggleDetail(this)">상세보기</button>
+    </div>
+    <div class="sec-detail" id="d-expiring">
     <div class="table-wrap">
         <table>
             <thead>
@@ -92,9 +152,14 @@
             <tbody id="expiringTbody"></tbody>
         </table>
     </div>
+    </div>
 
     <!-- PT 소진 예상 -->
-    <div class="sec-title">PT 소진 예상 <span class="sec-sub" id="ptWindowLabel"></span></div>
+    <div class="sec-head">
+        <div class="sec-title">PT 소진 예상 <span class="sec-sub" id="ptWindowLabel"></span><span class="sec-sub" id="ptCount"></span></div>
+        <button type="button" class="btn-detail" data-target="d-pt" onclick="toggleDetail(this)">상세보기</button>
+    </div>
+    <div class="sec-detail" id="d-pt">
     <div class="table-wrap">
         <table>
             <thead>
@@ -103,9 +168,14 @@
             <tbody id="ptTbody"></tbody>
         </table>
     </div>
+    </div>
 
     <!-- 대면 예정 -->
-    <div class="sec-title">기준일 대면 예정자 <span class="sec-sub">trainer_schedules</span></div>
+    <div class="sec-head">
+        <div class="sec-title">기준일 대면 예정자 <span class="sec-sub">trainer_schedules</span><span class="sec-sub" id="lessonCount"></span></div>
+        <button type="button" class="btn-detail" data-target="d-lessons" onclick="toggleDetail(this)">상세보기</button>
+    </div>
+    <div class="sec-detail" id="d-lessons">
     <div class="table-wrap">
         <table>
             <thead>
@@ -114,13 +184,23 @@
             <tbody id="lessonTbody"></tbody>
         </table>
     </div>
+    </div>
 
     <!-- TODO 미리보기 -->
-    <div class="sec-title">출근체크 시 생성될 TODO <span class="sec-sub">계산만 함 — 실제로 생성하지 않음</span></div>
+    <div class="sec-head">
+        <div class="sec-title">출근체크 시 생성될 TODO <span class="sec-sub">계산만 함 — 실제로 생성하지 않음</span><span class="sec-sub" id="todoCount"></span></div>
+        <button type="button" class="btn-detail" data-target="d-todos" onclick="toggleDetail(this)">상세보기</button>
+    </div>
+    <div class="sec-detail" id="d-todos">
     <div id="todoWrap" class="todo-wrap"></div>
+    </div>
 
     <!-- 담당 미배정 -->
-    <div class="sec-title">담당 트레이너 미배정 회원 <span class="sec-sub">두 경로 모두 없음</span></div>
+    <div class="sec-head">
+        <div class="sec-title">담당 트레이너 미배정 회원 <span class="sec-sub">두 경로 모두 없음</span><span class="sec-sub" id="unassignedCount"></span></div>
+        <button type="button" class="btn-detail" data-target="d-unassigned" onclick="toggleDetail(this)">상세보기</button>
+    </div>
+    <div class="sec-detail" id="d-unassigned">
     <div class="table-wrap">
         <table>
             <thead>
@@ -129,10 +209,16 @@
             <tbody id="unassignedTbody"></tbody>
         </table>
     </div>
+    </div>
 
     <!-- 구현 불가 -->
-    <div class="sec-title">이 화면에 나올 수 없는 항목 <span class="sec-sub">Batch 0 조사 결과</span></div>
+    <div class="sec-head">
+        <div class="sec-title">이 화면에 나올 수 없는 항목 <span class="sec-sub">Batch 0 조사 결과</span><span class="sec-sub" id="blockedCount"></span></div>
+        <button type="button" class="btn-detail" data-target="d-blocked" onclick="toggleDetail(this)">상세보기</button>
+    </div>
+    <div class="sec-detail" id="d-blocked">
     <div class="blocked-wrap" id="blockedWrap"></div>
+    </div>
 
     <div class="note-box">
         <div class="note-box-title">이 화면에 대하여</div>
@@ -151,6 +237,73 @@
 </main>
 
 <style>
+/* ── 첫 화면: 차트 요약 ── */
+.chart-grid {
+    display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));
+    gap:14px; padding:4px 24px 0;
+}
+.chart-card {
+    background:#fff; border:1px solid var(--border); border-radius:12px;
+    padding:16px 18px 14px; box-shadow:0 1px 3px rgba(0,0,0,.05);
+    display:flex; flex-direction:column;
+}
+.chart-title { font-size:13px; font-weight:700; color:var(--text-primary); margin-bottom:10px; }
+.chart-sub   { font-size:11px; font-weight:500; color:var(--text-muted); margin-left:6px; }
+.chart-foot  { font-size:12px; color:var(--text-muted); margin-top:10px; line-height:1.6; }
+.donut-box   { position:relative; height:160px; }
+.bar-box     { position:relative; height:160px; }
+.donut-mid {
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; pointer-events:none;
+}
+.donut-num { font-size:22px; font-weight:700; color:var(--text-primary); line-height:1.1; }
+.donut-cap { font-size:11px; color:var(--text-muted); margin-top:2px; }
+
+/* ── 상세 섹션 접기 ── */
+.detail-lead {
+    margin:20px 24px 0; padding:11px 15px; border-radius:9px;
+    background:var(--surface-up); border:1px solid var(--border);
+    font-size:12.5px; color:var(--text-secondary); line-height:1.7;
+}
+.sec-head {
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    padding:0 24px; margin-top:22px;
+}
+.sec-head .sec-title { margin:0; padding:0; }
+.btn-detail {
+    flex:none; padding:6px 13px; border:1px solid var(--border); border-radius:7px;
+    background:var(--surface); font-size:12px; font-weight:600; color:var(--accent);
+    cursor:pointer; transition:background .15s ease, border-color .15s ease;
+}
+.btn-detail:hover { background:var(--surface-up); border-color:var(--accent); }
+.btn-detail.on    { background:var(--accent); border-color:var(--accent); color:#fff; }
+.sec-detail { display:none; }
+.sec-detail.open { display:block; }
+
+/* ── 팝업(iframe)으로 열렸을 때 ── */
+.embed-close { display:none; }
+body.embed {
+    background:rgba(17,24,39,.45);
+    padding:28px; min-height:100vh; box-sizing:border-box;
+}
+body.embed .sidebar, body.embed .sidebar-overlay, body.embed .mobile-menu-btn { display:none !important; }
+body.embed .main {
+    margin:0 auto; max-width:1180px; width:100%; height:calc(100vh - 56px);
+    background:var(--bg); border-radius:14px; overflow-y:auto;
+    box-shadow:0 18px 50px rgba(17,24,39,.3);
+}
+body.embed .main-header { border-radius:14px 14px 0 0; }
+body.embed .embed-close {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:34px; height:34px; border:1px solid var(--border); border-radius:9px;
+    background:var(--surface); color:var(--text-secondary); cursor:pointer; flex:none;
+}
+body.embed .embed-close:hover { background:var(--surface-up); color:var(--text-primary); }
+@media (max-width: 768px) {
+    body.embed { padding:10px; }
+    body.embed .main { height:calc(100vh - 20px); border-radius:10px; }
+}
+
 /* common.css의 .table-wrap은 flex:1이라 페이지에 표가 하나뿐인 화면을 전제한다.
    이 화면은 표가 5개라 그대로 두면 각 표가 남은 높이를 나눠 가지며 빈 공간이 생긴다. */
 .main .table-wrap { flex: none; overflow-y: visible; }
@@ -256,6 +409,133 @@
 <script>
 let range = 'monthly';
 
+// 사이드바의 플로팅 버튼이 이 화면을 iframe 팝업으로 띄울 때 ?embed=1 로 들어온다.
+// 사이드바/헤더 메뉴를 감추고 가운데 패널 형태로 보이게 한 뒤, 닫기는 부모에게 알린다.
+const embedMode = new URLSearchParams(location.search).get('embed') === '1';
+if (embedMode) document.body.classList.add('embed');
+
+function closeEmbed() {
+    if (embedMode) window.parent.postMessage('reportPreviewClosed', window.location.origin);
+    else window.location.href = '/dashboard';
+}
+// 팝업일 때 ESC로도 닫히게 한다(포커스가 팝업 안에 있는 경우 — 바깥은 부모가 받는다).
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && embedMode) closeEmbed(); });
+// 패널 바깥(어두운 여백)을 누르면 닫는다.
+if (embedMode) {
+    document.addEventListener('mousedown', e => {
+        if (e.target === document.body || e.target === document.documentElement) closeEmbed();
+    });
+}
+
+// 상세 목록은 기본으로 접어 둔다 — 이름이 들어가는 화면이라 필요할 때만 펼친다.
+function toggleDetail(btn) {
+    const box = document.getElementById(btn.dataset.target);
+    if (!box) return;
+    const open = box.classList.toggle('open');
+    btn.classList.toggle('on', open);
+    btn.textContent = open ? '접기' : '상세보기';
+    // 접혀 있는 동안 캔버스 크기가 0이라 차트가 찌그러지는 것을 막는다.
+    if (open) Object.values(charts).forEach(c => c && c.resize());
+}
+
+// ── 차트 ──
+const charts = { assign: null, trainer: null, expiry: null, type: null };
+const PALETTE = ['#3B82F6', '#10B981', '#F59E0B', '#A78BFA', '#EF4444', '#60A5FA', '#9CA3AF'];
+
+function drawDonut(key, canvasId, labels, values, colors) {
+    const ctx = document.getElementById(canvasId).getContext('2d');
+    if (charts[key]) charts[key].destroy();
+    charts[key] = new Chart(ctx, {
+        type: 'doughnut',
+        data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 0 }] },
+        options: {
+            responsive: true, maintainAspectRatio: false, cutout: '68%',
+            plugins: { legend: { display: false } }
+        }
+    });
+}
+
+function drawBar(key, canvasId, labels, values, color, horizontal) {
+    const ctx = document.getElementById(canvasId).getContext('2d');
+    if (charts[key]) charts[key].destroy();
+    charts[key] = new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets: [{ data: values, backgroundColor: color, borderRadius: 5,
+                                     maxBarThickness: 26 }] },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            indexAxis: horizontal ? 'y' : 'x',
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { ticks: { color: '#9CA3AF', font: { size: 11 }, precision: 0 },
+                     grid: { color: '#F3F4F6' }, beginAtZero: true },
+                y: { ticks: { color: '#9CA3AF', font: { size: 11 }, precision: 0 },
+                     grid: { color: '#F3F4F6' }, beginAtZero: true }
+            }
+        }
+    });
+}
+
+function renderCharts(x) {
+    const s  = x.summary || {};
+    const un = (x.unassigned || []).length;
+    const total = s.approvedMembers ?? 0;
+    const assigned = Math.max(total - un, 0);
+
+    // ① 담당 배정 현황
+    drawDonut('assign', 'assignDonut', ['배정됨', '미배정'], [assigned, un], ['#3B82F6', '#E5E7EB']);
+    document.getElementById('assignPct').textContent =
+        total ? Math.round(assigned / total * 100) + '%' : '-';
+    document.getElementById('assignFoot').innerHTML =
+        `배정 <b>${assigned}명</b> · 미배정 <b style="color:var(--error)">${un}명</b> / 승인 회원 ${total}명`;
+
+    // ② 트레이너별 담당 회원 (많은 순 상위 8명)
+    const tr = (x.trainers || []).slice().sort((a, b) => (b.assignedByTm ?? 0) - (a.assignedByTm ?? 0));
+    const top = tr.slice(0, 8);
+    if (top.length) {
+        drawBar('trainer', 'trainerBar', top.map(t => t.trainerName), top.map(t => t.assignedByTm ?? 0),
+                '#3B82F6', true);
+        document.getElementById('trainerFoot').innerHTML =
+            `트레이너 <b>${tr.length}명</b>` + (tr.length > 8 ? ' (상위 8명 표시)' : '');
+    } else {
+        if (charts.trainer) { charts.trainer.destroy(); charts.trainer = null; }
+        document.getElementById('trainerFoot').textContent = '이 지점에 트레이너가 없습니다.';
+    }
+
+    // ③ 만료까지 남은 기간 — daysFromRangeStart를 구간별로 묶는다
+    const ex = x.expiring || [];
+    const buckets = [
+        { label: '7일 이내',  lo: 0,  hi: 7 },
+        { label: '8~14일',   lo: 8,  hi: 14 },
+        { label: '15~21일',  lo: 15, hi: 21 },
+        { label: '22일 이상', lo: 22, hi: Infinity }
+    ];
+    const counts = buckets.map(b =>
+        ex.filter(r => { const d = r.daysFromRangeStart ?? 0; return d >= b.lo && d <= b.hi; }).length);
+    drawBar('expiry', 'expiryBar', buckets.map(b => b.label), counts, '#F59E0B', false);
+    document.getElementById('expiryFoot').innerHTML = ex.length
+        ? `집계 구간 내 만료 <b>${ex.length}건</b> · 가장 임박 ${Math.min(...ex.map(r => r.daysFromRangeStart ?? 0))}일`
+        : '이 구간에 만료 대상이 없습니다.';
+
+    // ④ 만료 대상 상품 구성
+    const byType = {};
+    ex.forEach(r => { const k = r.productType || '기타'; byType[k] = (byType[k] || 0) + 1; });
+    const tKeys = Object.keys(byType);
+    if (tKeys.length) {
+        drawDonut('type', 'typeDonut', tKeys, tKeys.map(k => byType[k]), PALETTE);
+        document.getElementById('typeTotal').textContent = ex.length;
+        document.getElementById('typeFoot').innerHTML =
+            tKeys.map((k, i) =>
+                `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:12px">
+                   <i style="width:9px;height:9px;border-radius:2px;background:${PALETTE[i % PALETTE.length]};display:inline-block"></i>
+                   ${k} ${byType[k]}건</span>`).join('');
+    } else {
+        if (charts.type) { charts.type.destroy(); charts.type = null; }
+        document.getElementById('typeTotal').textContent = '0';
+        document.getElementById('typeFoot').textContent = '표시할 만료 대상이 없습니다.';
+    }
+}
+
 // URL로 조건을 그대로 공유할 수 있게 한다: /report-preview?baseDate=2027-01-15&range=monthly
 (function initFromUrl() {
     const q = new URLSearchParams(location.search);
@@ -326,6 +606,21 @@ function render(x) {
     document.getElementById('sc-lessons').textContent    = s.scheduledToday ?? 0;
     document.getElementById('sc-hold').textContent       = s.onHold ?? 0;
     document.getElementById('sc-unassigned').textContent = (x.unassigned || []).length;
+
+    // 첫 화면 차트
+    renderCharts(x);
+
+    // 접힌 섹션 머리에 건수를 적어, 펼치지 않아도 규모를 알 수 있게 한다.
+    const cnt = (id, n, unit) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = n ? `— ${n}${unit}` : '— 없음';
+    };
+    cnt('trainerCount',    (x.trainers || []).length,     '명');
+    cnt('ptCount',         (x.ptEstimates || []).length,  '명');
+    cnt('lessonCount',     (x.lessons || []).length,      '건');
+    cnt('todoCount',       (x.todos || []).length,        '명분');
+    cnt('unassignedCount', (x.unassigned || []).length,   '명');
+    cnt('blockedCount',    (x.unavailable || []).length,  '항목');
 
     // 트레이너별
     const tb = document.getElementById('trainerTbody');

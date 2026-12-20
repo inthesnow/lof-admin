@@ -159,6 +159,13 @@
     <span class="fab-agent-dot" aria-hidden="true"></span>
 </a>
 
+<!-- 리포팅 에이전트 미리보기 팝업 — 페이지 이동 없이 현재 화면 위에 띄운다.
+     "만료 및 예정 회원 관리"가 회원 상세를 띄우는 방식과 같은 iframe 재사용 패턴이라,
+     미리보기 화면을 따로 복제하지 않고 /report-preview?embed=1 을 그대로 쓴다. -->
+<div class="agent-frame-wrap" id="agentFrameWrap">
+    <iframe id="agentFrame" title="리포팅 에이전트 미리보기"></iframe>
+</div>
+
 <!-- 2차 비밀번호 확인 모달 (잠긴 메뉴 진입 시) -->
 <div class="modal-overlay" id="lockUnlockModal">
     <div class="modal" style="max-width:360px">
@@ -194,6 +201,42 @@ function doLogout() {
     fetch('/api/auth/logout', { method: 'POST' })
         .then(() => { location.href = '/login?logout'; });
 }
+
+// ── 리포팅 에이전트 미리보기 팝업 ──
+function openAgentModal() {
+    document.getElementById('agentFrame').src = '/report-preview?embed=1';
+    document.getElementById('agentFrameWrap').classList.add('open');
+    document.body.style.overflow = 'hidden';
+}
+function closeAgentModal() {
+    document.getElementById('agentFrameWrap').classList.remove('open');
+    document.getElementById('agentFrame').src = 'about:blank';
+    document.body.style.overflow = '';
+}
+window.addEventListener('message', (e) => {
+    if (e.origin !== window.location.origin) return;
+    if (e.data === 'reportPreviewClosed') closeAgentModal();
+});
+// ESC는 부모 문서에서도 받아야 한다 — 포커스가 iframe 밖에 있으면 안쪽 리스너에 닿지 않는다.
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const wrap = document.getElementById('agentFrameWrap');
+    if (wrap && wrap.classList.contains('open')) closeAgentModal();
+});
+(function bindAgentFab() {
+    const fab = document.getElementById('agentFab');
+    if (!fab) return;
+    fab.addEventListener('click', (e) => {
+        e.preventDefault();
+        // 잠긴 카테고리면 사이드바 메뉴와 똑같이 2차 비밀번호부터 확인한다.
+        // (잠금 목록을 아직 못 받았더라도 서버의 LockedCategoryInterceptor가 최종 방어선이다)
+        if (lockedCategoryList.includes('report-preview')) {
+            openLockUnlockModal('report-preview', fab.getAttribute('href'));
+            return;
+        }
+        openAgentModal();
+    });
+})();
 (function loadUnreadCount() {
     fetch('/api/inbox/unread-count').then(r => r.json()).then(j => {
         const el = document.getElementById('inboxUnread');
@@ -223,17 +266,19 @@ function doLogout() {
             const fab = document.getElementById('agentFab');
             if (fab) fab.remove();
         }
-        setupLockedNavItems(j.data.lockedCategories || []);
+        lockedCategoryList = j.data.lockedCategories || [];
+        setupLockedNavItems(lockedCategoryList);
     }).catch(() => {});
 })();
 
 // ── 2차 비밀번호로 잠긴 메뉴 클릭 가로채기 ──
+let lockedCategoryList = [];
 let pendingLockHref = null;
 let pendingLockCategory = null;
 
 function setupLockedNavItems(lockedCategories) {
     if (!lockedCategories.length) return;
-    document.querySelectorAll('.nav-item[data-category], .fab-agent[data-category]').forEach(a => {
+    document.querySelectorAll('.nav-item[data-category]').forEach(a => {
         const category = a.getAttribute('data-category');
         if (!lockedCategories.includes(category)) return;
         a.addEventListener('click', (e) => {
