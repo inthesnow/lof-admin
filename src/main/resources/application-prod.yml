@@ -20,6 +20,9 @@ app:
     cookie-name: crm_token
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:https://admin.linkonfit.co.kr}
+  # 앱(WebView) 리포트 진입점이 앱 JWT를 검증할 때 호출하는 서버
+  backend:
+    base-url: ${APP_BACKEND_BASE_URL:https://api.linkonfit.co.kr}
 
 server:
   forward-headers-strategy: native

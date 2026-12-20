@@ -25,6 +25,10 @@ app:
     allowed-origins: "http://localhost:17579,http://127.0.0.1:17579"
   upload:
     banner-dir: src/main/resources/static/uploads/banners
+  # 앱(WebView)이 들고 온 앱 JWT를 검증할 때 물어보는 서버 — 두 서버의 JWT 시크릿이
+  # 같다는 보장이 없어서 직접 파싱하지 않고 GET /api/users/me로 확인한다.
+  backend:
+    base-url: "http://localhost:17577"
 
 # 로그 레벨은 logback-spring.xml springProfile(dev) 블록에서 관리
 

@@ -41,7 +41,8 @@ public class JwtCookieFilter extends OncePerRequestFilter {
             Long   gymId      = jwtUtil.getGymId(token);
 
             CrmUserDetails userDetails = new CrmUserDetails(
-                    userId, branchCode, username, gymId, role);
+                    userId, branchCode, username, gymId, role,
+                    jwtUtil.getScope(token), jwtUtil.getTrainerId(token));
 
             UsernamePasswordAuthenticationToken auth =
                     new UsernamePasswordAuthenticationToken(

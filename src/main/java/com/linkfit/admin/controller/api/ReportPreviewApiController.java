@@ -39,7 +39,11 @@ public class ReportPreviewApiController {
             @RequestParam(required = false, defaultValue = "monthly") String range) {
 
         LocalDate base = baseDate != null ? baseDate : LocalDate.now();
-        return ApiResponse.ok(service.build(principal.getGymId(), base, range));
+        // 트레이너 스코프는 요청 파라미터가 아니라 토큰에서만 온다 — 앱 세션이 trainerId를
+        // 바꿔 다른 트레이너의 담당 회원을 들여다볼 수 있으면 안 된다. 관리자 세션은
+        // null이라 기존처럼 지점 전체를 받고 화면단에서 추린다.
+        return ApiResponse.ok(service.build(principal.getGymId(), base, range,
+                                            principal.getReportTrainerId()));
     }
 
     /**

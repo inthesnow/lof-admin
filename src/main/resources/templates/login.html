@@ -104,6 +104,10 @@
     if (params.has('logout')) {
         document.getElementById('logoutBox').style.display = 'flex';
     }
+    // 앱(WebView) 리포트 진입점(/report-preview/app)이 거절한 사유 — 기기에서 원인을
+    // 확인할 방법이 이것뿐이라(앱엔 콘솔이 없다) 화면에 그대로 띄운다.
+    const appErr = params.get('reportAppError');
+    if (appErr) showError(appErr);
 })();
 
 async function doLogin(e) {

@@ -77,6 +77,19 @@ public class ReportPreviewService {
 
     /** 미리보기 전체 데이터. rangeType: daily | weekly | monthly */
     public Map<String, Object> build(Long gymId, LocalDate baseDate, String rangeType) {
+        return build(gymId, baseDate, rangeType, null);
+    }
+
+    /**
+     * 미리보기 전체 데이터.
+     *
+     * @param scopeTrainerId 이 값이 있으면 그 트레이너의 담당분만 남겨서 돌려준다. 앱(WebView)
+     *        리포트처럼 <b>지점 전체를 봐선 안 되는 세션</b>용 — 화면단 필터링과 달리 응답
+     *        자체에 다른 트레이너의 행이 실리지 않는다. 관리자 화면은 이 값 없이 호출하고
+     *        기존대로 화면단에서 추린다(같은 규칙을 양쪽에 두되 경계는 서버가 쥔다).
+     */
+    public Map<String, Object> build(Long gymId, LocalDate baseDate, String rangeType,
+                                      String scopeTrainerId) {
         LocalDate rangeStart;
         LocalDate rangeEnd;
         switch (rangeType == null ? "monthly" : rangeType) {
@@ -133,7 +146,51 @@ public class ReportPreviewService {
         out.put("todos", buildTodoPreview(trainers, ptEstimates, unassigned,
                                           todoTemplateMapper.findEnabledByGym(gymId)));
         out.put("unavailable", unavailableSections());
+
+        if (scopeTrainerId != null && !scopeTrainerId.isBlank()) {
+            scopeToTrainer(out, scopeTrainerId);
+        }
         return out;
+    }
+
+    /**
+     * 응답에서 한 트레이너의 담당분만 남긴다(report-preview.html의 scopeToTrainer와 같은 규칙).
+     * 담당 미배정은 지점 공통 항목이고 홀딩 목록엔 담당 트레이너 정보가 없어 가를 수 없으므로
+     * 둘 다 비운다. 요약 카드는 지점 집계 대신 그 트레이너 행의 값으로 다시 만든다.
+     */
+    @SuppressWarnings("unchecked")
+    private void scopeToTrainer(Map<String, Object> out, String trainerId) {
+        List<Map<String, Object>> trainers = (List<Map<String, Object>>) out.get("trainers");
+        Map<String, Object> me = trainers.stream()
+                .filter(r -> trainerId.equals(asString(r.get("trainerId"))))
+                .findFirst().orElse(null);
+
+        out.put("trainerRow", me);
+        out.put("scopeTrainerId", trainerId);
+        out.put("trainers", me != null ? List.of(me) : List.of());
+        retainTrainer(out, "expiring", trainerId);
+        retainTrainer(out, "ptEstimates", trainerId);
+        retainTrainer(out, "lessons", trainerId);
+        retainTrainer(out, "todos", trainerId);
+        out.put("unassigned", List.of());
+        out.put("holds", List.of());
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("approvedMembers", me == null ? 0L : toLong(me.get("assignedByTm")));
+        summary.put("expiringMembers", me == null ? 0L : toLong(me.get("expiringMembers")));
+        summary.put("ptHolders",       me == null ? 0L : toLong(me.get("ptHolders")));
+        summary.put("scheduledToday",  me == null ? 0L : toLong(me.get("scheduledToday")));
+        summary.put("onHold", null);
+        out.put("summary", summary);
+    }
+
+    @SuppressWarnings("unchecked")
+    private void retainTrainer(Map<String, Object> out, String key, String trainerId) {
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) out.get(key);
+        if (rows == null) return;
+        out.put(key, rows.stream()
+                .filter(r -> trainerId.equals(asString(r.get("trainerId"))))
+                .toList());
     }
 
     /**

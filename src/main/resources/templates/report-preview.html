@@ -188,7 +188,7 @@
 
     <!-- TODO 미리보기 -->
     <div class="sec-head">
-        <div class="sec-title">출근체크 시 생성될 TODO <span class="sec-sub">계산만 함 — 실제로 생성하지 않음 · 매일 반복 항목은 플로팅 버튼 → TODO 리스트 설정</span><span class="sec-sub" id="todoCount"></span></div>
+        <div class="sec-title">출근체크 시 생성될 TODO <span class="sec-sub" id="todoHint">계산만 함 — 실제로 생성하지 않음 · 매일 반복 항목은 플로팅 버튼 → TODO 리스트 설정</span><span class="sec-sub" id="todoCount"></span></div>
         <button type="button" class="btn-detail" data-target="d-todos" onclick="toggleDetail(this)">상세보기</button>
     </div>
     <div class="sec-detail" id="d-todos">
@@ -304,6 +304,20 @@ body.embed .embed-close:hover { background:var(--surface-up); color:var(--text-p
     body.embed .main { height:calc(100vh - 20px); border-radius:10px; }
 }
 
+/* ── 앱(WebView)에서 열렸을 때 ── */
+/* 팝업과 달리 화면 전체가 이 리포트다 — 어두운 여백도 닫기 버튼도 없고, 돌아갈 CRM 화면도
+   없다(앱에선 네이티브 뒤로가기로 빠져나간다). 사이드바는 애초에 렌더링되지 않는다. */
+body.app {
+    background:var(--bg); padding:0; min-height:100vh; box-sizing:border-box;
+}
+body.app .sidebar, body.app .sidebar-overlay, body.app .mobile-menu-btn { display:none !important; }
+body.app .main {
+    margin:0; max-width:none; width:100%; min-height:100vh; height:auto;
+    border-radius:0; box-shadow:none; overflow-y:visible;
+}
+body.app .main-header { border-radius:0; }
+body.app .embed-close { display:none !important; }
+
 /* common.css의 .table-wrap은 flex:1이라 페이지에 표가 하나뿐인 화면을 전제한다.
    이 화면은 표가 5개라 그대로 두면 각 표가 남은 높이를 나눠 가지며 빈 공간이 생긴다. */
 .main .table-wrap { flex: none; overflow-y: visible; }
@@ -417,6 +431,18 @@ let range = 'monthly';
 // 사이드바/헤더 메뉴를 감추고 가운데 패널 형태로 보이게 한 뒤, 닫기는 부모에게 알린다.
 const embedMode = new URLSearchParams(location.search).get('embed') === '1';
 if (embedMode) document.body.classList.add('embed');
+// 앱(WebView)에서 /report-preview/app 를 거쳐 들어오면 ?app=1 이 붙는다. 이 세션은 리포트
+// 밖으로 나갈 수 없으므로(ReportScopeInterceptor) 지점 전체 리포트 링크도 숨긴다.
+const appMode = new URLSearchParams(location.search).get('app') === '1';
+if (appMode) {
+    document.body.classList.add('app');
+    // 매일 반복 항목 설정은 지점 관리자용 CRM 화면에만 있다 — 앱에서 보는 트레이너에게
+    // "플로팅 버튼을 누르라"고 안내하면 찾을 수 없는 버튼을 찾게 된다.
+    document.addEventListener('DOMContentLoaded', () => {
+        const hint = document.getElementById('todoHint');
+        if (hint) hint.textContent = '계산만 함 — 실제로 생성하지 않음';
+    });
+}
 
 // ── 리포트 종류 ──
 // view=trainer&trainerId=... 로 들어오면 그 트레이너의 리포트와 TODO만 보여준다.
@@ -703,14 +729,15 @@ function applyScopeChrome(x) {
 
     const row = x.trainerRow;
     document.querySelector('.page-title').textContent = '트레이너 리포트';
+    // 앱 세션은 지점 전체 리포트를 볼 권한이 없다(서버에서도 막힌다) — 링크 자체를 빼야
+    // 눌렀다가 아무 일도 안 일어나는 상황이 생기지 않는다.
+    const toAdmin = appMode ? ''
+        : `&nbsp;<a href="javascript:void(0)" onclick="switchToAdminReport()"
+                   style="color:var(--accent);font-weight:600">지점 전체 리포트 보기</a>`;
     document.getElementById('scopeNote').innerHTML = row
         ? `<b>${esc(row.trainerName)}</b> <span style="color:var(--text-muted)">${esc(row.trainerId)}</span>
-           의 담당 회원만 추린 리포트와 TODO · 조회 전용
-           &nbsp;<a href="javascript:void(0)" onclick="switchToAdminReport()"
-                   style="color:var(--accent);font-weight:600">지점 전체 리포트 보기</a>`
-        : `<b>${esc(scopeTrainerId)}</b> — 이 계정 id로 지점 내 트레이너를 찾지 못했습니다.
-           &nbsp;<a href="javascript:void(0)" onclick="switchToAdminReport()"
-                   style="color:var(--accent);font-weight:600">지점 전체 리포트 보기</a>`;
+           의 담당 회원만 추린 리포트와 TODO · 조회 전용` + toAdmin
+        : `<b>${esc(scopeTrainerId)}</b> — 이 계정 id로 지점 내 트레이너를 찾지 못했습니다.` + toAdmin;
     document.getElementById('sc-members-label').textContent = '담당 회원';
     // 홀딩·담당 미배정은 지점 공통이라 트레이너 리포트에서는 숨긴다.
     [hold, unas, unasHead, unasBody].forEach(el => { if (el) el.style.display = 'none'; });

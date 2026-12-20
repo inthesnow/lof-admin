@@ -46,6 +46,9 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/login", "/api/auth/login", "/api/auth/logout",
+                    // 앱(WebView) 리포트 진입점 — CRM 쿠키가 아직 없는 상태로 들어와
+                    // 앱 JWT를 lof-backend에 검증시킨 뒤 스스로 쿠키를 발급한다.
+                    "/report-preview/app",
                     "/css/**", "/js/**", "/image/**", "/favicon.svg", "/error"
                 ).permitAll()
                 // OPTIONS preflight 전체 허용 (CORS 사전 요청)
