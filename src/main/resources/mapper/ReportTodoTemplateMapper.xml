@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  매일 반복 TODO 항목 — report_todo_templates 전용.
+  이 파일이 건드리는 테이블은 report_todo_templates 하나뿐이다(개발 지시서: 신규 테이블은
+  report_ 접두어 전용, 원천 테이블은 SELECT만). 지점 스코핑은 모든 쿼리에 gym_id로 건다.
+-->
+<mapper namespace="com.linkfit.admin.mapper.ReportTodoTemplateMapper">
+
+    <resultMap id="templateResultMap" type="ReportTodoTemplate">
+        <id     property="id"        column="id"/>
+        <result property="gymId"     column="gym_id"/>
+        <result property="title"     column="title"/>
+        <result property="enabled"   column="enabled"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <select id="findByGym" resultMap="templateResultMap">
+        SELECT * FROM report_todo_templates
+         WHERE gym_id = #{gymId}
+         ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="findEnabledByGym" resultMap="templateResultMap">
+        SELECT * FROM report_todo_templates
+         WHERE gym_id = #{gymId} AND enabled = 1
+         ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="countByGym" resultType="int">
+        SELECT COUNT(*) FROM report_todo_templates WHERE gym_id = #{gymId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO report_todo_templates (gym_id, title, enabled, sort_order)
+        VALUES (#{gymId}, #{title}, #{enabled},
+                (SELECT t.n FROM (SELECT COALESCE(MAX(sort_order), 0) + 1 AS n
+                                    FROM report_todo_templates WHERE gym_id = #{gymId}) t))
+    </insert>
+
+    <update id="updateEnabled">
+        UPDATE report_todo_templates
+           SET enabled = #{enabled}
+         WHERE id = #{id} AND gym_id = #{gymId}
+    </update>
+
+    <update id="updateTitle">
+        UPDATE report_todo_templates
+           SET title = #{title}
+         WHERE id = #{id} AND gym_id = #{gymId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM report_todo_templates WHERE id = #{id} AND gym_id = #{gymId}
+    </delete>
+
+</mapper>

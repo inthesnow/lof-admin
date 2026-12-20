@@ -1,6 +1,8 @@
 package com.linkfit.admin.service;
 
+import com.linkfit.admin.domain.ReportTodoTemplate;
 import com.linkfit.admin.mapper.ReportPreviewMapper;
+import com.linkfit.admin.mapper.ReportTodoTemplateMapper;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -32,14 +34,23 @@ public class ReportPreviewService {
     private final ReportPreviewMapper mapper;
 
     /**
+     * 지점이 직접 정한 매일 반복 TODO 항목. 리포트가 보는 덤프 사본({@code report.preview.schema})이
+     * 아니라 <b>현재 접속 DB</b>에서 읽는다 — 이 설정은 관리자가 지금 입력하는 값이라,
+     * 조회 대상 스키마가 무엇이든 언제나 지금 쓰고 있는 DB에 있어야 한다.
+     */
+    private final ReportTodoTemplateMapper todoTemplateMapper;
+
+    /**
      * 조회 대상 스키마 접두어. 비워두면 현재 접속 DB(=운영/로컬 실 데이터)를 그대로 읽는다.
      * 미리보기 단계에서만 운영 덤프 사본을 가리키고, 실 전환 시 이 값을 비운다.
      */
     @Value("${report.preview.schema:}")
     private String schema;
 
-    public ReportPreviewService(ReportPreviewMapper mapper) {
+    public ReportPreviewService(ReportPreviewMapper mapper,
+                                ReportTodoTemplateMapper todoTemplateMapper) {
         this.mapper = mapper;
+        this.todoTemplateMapper = todoTemplateMapper;
     }
 
     @PostConstruct
@@ -119,7 +130,8 @@ public class ReportPreviewService {
         out.put("lessons", lessons);
         out.put("unassigned", unassigned);
         out.put("holds", holds);
-        out.put("todos", buildTodoPreview(trainers, ptEstimates, unassigned));
+        out.put("todos", buildTodoPreview(trainers, ptEstimates, unassigned,
+                                          todoTemplateMapper.findEnabledByGym(gymId)));
         out.put("unavailable", unavailableSections());
         return out;
     }
@@ -167,11 +179,17 @@ public class ReportPreviewService {
      */
     private List<Map<String, Object>> buildTodoPreview(List<Map<String, Object>> trainers,
                                                        List<Map<String, Object>> ptEstimates,
-                                                       List<Map<String, Object>> unassigned) {
+                                                       List<Map<String, Object>> unassigned,
+                                                       List<ReportTodoTemplate> dailyItems) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> t : trainers) {
             String trainerId = asString(t.get("trainerId"));
             List<Map<String, Object>> items = new ArrayList<>();
+
+            // 지점이 정한 매일 반복 항목 — 날짜와 무관하게 항상 맨 위에 들어간다.
+            for (ReportTodoTemplate d : dailyItems) {
+                items.add(todo(d.getTitle(), "매일 반복 — TODO 리스트 설정", "매일"));
+            }
 
             long lessons = toLong(t.get("scheduledToday"));
             if (lessons > 0) {
@@ -193,6 +211,18 @@ public class ReportPreviewService {
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("trainerId", trainerId);
             row.put("trainerName", t.get("trainerName"));
+            row.put("items", items);
+            out.add(row);
+        }
+        // 트레이너가 한 명도 없는 지점이면 매일 항목이 어디에도 안 붙으므로 지점 몫으로 보여준다.
+        if (trainers.isEmpty() && !dailyItems.isEmpty()) {
+            List<Map<String, Object>> items = new ArrayList<>();
+            for (ReportTodoTemplate d : dailyItems) {
+                items.add(todo(d.getTitle(), "매일 반복 — TODO 리스트 설정", "매일"));
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("trainerId", null);
+            row.put("trainerName", "(지점 공통 — 트레이너 없음)");
             row.put("items", items);
             out.add(row);
         }

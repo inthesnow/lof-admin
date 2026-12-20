@@ -175,6 +175,39 @@
             <div class="fab-submenu-empty" id="fabSubmenuState">불러오는 중…</div>
         </div>
     </div>
+    <button type="button" class="fab-menu-item" id="fabTodoItem">
+        <span>TODO 리스트 설정<span class="fab-menu-sub">매일 반복할 항목 — 체크한 것만 자동 추가</span></span>
+    </button>
+</div>
+
+<!-- 매일 반복 TODO 항목 설정 — 체크된 항목만 매일 TODO 목록에 자동으로 들어간다.
+     저장소는 report_todo_templates 한 테이블뿐이고, 원천 데이터는 건드리지 않는다. -->
+<div class="modal-overlay" id="todoTemplateModal" th:if="${activePage != 'report-preview'}">
+    <div class="modal" style="max-width:520px">
+        <div class="modal-header">
+            <span class="modal-title">TODO 리스트 설정</span>
+            <button class="modal-close" onclick="closeTodoTemplateModal()">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+        </div>
+        <div class="modal-body">
+            <div class="tt-lead">
+                여기에 적은 항목 중 <b>체크된 것만</b> 매일 모든 트레이너의 TODO 목록에 자동으로
+                들어갑니다. 체크를 끄면 목록에는 남지만 TODO에는 나오지 않습니다.
+            </div>
+            <div class="tt-add">
+                <input type="text" class="form-input" id="todoTemplateInput" maxlength="200"
+                       placeholder="예: 전일 미출석 회원 연락"
+                       onkeyup="if(event.key==='Enter')addTodoTemplate()">
+                <button type="button" class="btn btn-primary" onclick="addTodoTemplate()">추가</button>
+            </div>
+            <div id="todoTemplateError" class="tt-error" style="display:none"></div>
+            <div class="tt-list" id="todoTemplateList"></div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-secondary" onclick="closeTodoTemplateModal()">닫기</button>
+        </div>
+    </div>
 </div>
 
 <!-- 리포팅 에이전트 미리보기 팝업 — 페이지 이동 없이 현재 화면 위에 띄운다.
@@ -215,6 +248,8 @@ if (new URLSearchParams(location.search).get('embed') === '1') {
     if (fab) fab.remove();
     const fabMenu = document.getElementById('fabMenu');
     if (fabMenu) fabMenu.remove();
+    const ttModal = document.getElementById('todoTemplateModal');
+    if (ttModal) ttModal.remove();
 }
 
 function doLogout() {
@@ -246,10 +281,115 @@ window.addEventListener('message', (e) => {
 // ESC는 부모 문서에서도 받아야 한다 — 포커스가 iframe 밖에 있으면 안쪽 리스너에 닿지 않는다.
 document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    const tt = document.getElementById('todoTemplateModal');
     const wrap = document.getElementById('agentFrameWrap');
-    if (wrap && wrap.classList.contains('open')) closeAgentModal();
+    if (tt && tt.classList.contains('open')) closeTodoTemplateModal();
+    else if (wrap && wrap.classList.contains('open')) closeAgentModal();
     else closeFabMenu();
 });
+// ── 매일 반복 TODO 항목 설정 ──
+const TODO_TEMPLATE_API = '/api/report-preview/todo-templates';
+
+function openTodoTemplateModal() {
+    closeFabMenu();
+    document.getElementById('todoTemplateModal').classList.add('open');
+    document.getElementById('todoTemplateInput').value = '';
+    showTodoTemplateError('');
+    loadTodoTemplates();
+    setTimeout(() => document.getElementById('todoTemplateInput').focus(), 50);
+}
+function closeTodoTemplateModal() {
+    document.getElementById('todoTemplateModal').classList.remove('open');
+}
+function showTodoTemplateError(msg) {
+    const el = document.getElementById('todoTemplateError');
+    el.textContent = msg || '';
+    el.style.display = msg ? 'block' : 'none';
+}
+async function loadTodoTemplates() {
+    const box = document.getElementById('todoTemplateList');
+    box.innerHTML = '<div class="tt-empty">불러오는 중…</div>';
+    try {
+        const res = await fetch(TODO_TEMPLATE_API, { credentials: 'include' });
+        const j = await res.json();
+        const rows = j.success ? (j.data || []) : [];
+        if (!j.success) { showTodoTemplateError(j.message || '목록을 불러오지 못했습니다.'); }
+        if (!rows.length) {
+            box.innerHTML = '<div class="tt-empty">아직 등록한 항목이 없습니다. 위에 입력해 추가해보세요.</div>';
+            return;
+        }
+        box.innerHTML = rows.map(r => `
+            <div class="tt-item${r.enabled ? '' : ' off'}">
+                <label class="tt-check">
+                    <input type="checkbox" data-id="${r.id}" ${r.enabled ? 'checked' : ''}>
+                    <span class="tt-title">${fabEsc(r.title)}</span>
+                </label>
+                <button type="button" class="tt-del" data-id="${r.id}" title="삭제" aria-label="삭제">
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="15" height="15"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+                </button>
+            </div>`).join('');
+        box.querySelectorAll('.tt-check input').forEach(cb => {
+            cb.addEventListener('change', () => toggleTodoTemplate(cb));
+        });
+        box.querySelectorAll('.tt-del').forEach(b => {
+            b.addEventListener('click', () => deleteTodoTemplate(b.dataset.id));
+        });
+    } catch (e) {
+        box.innerHTML = '<div class="tt-empty">목록을 불러오지 못했습니다.</div>';
+    }
+}
+async function addTodoTemplate() {
+    const input = document.getElementById('todoTemplateInput');
+    const title = input.value.trim();
+    if (!title) { showTodoTemplateError('할 일 내용을 입력해주세요.'); return; }
+    showTodoTemplateError('');
+    try {
+        const res = await fetch(TODO_TEMPLATE_API, {
+            method: 'POST', credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ title })
+        });
+        const j = await res.json();
+        if (!j.success) { showTodoTemplateError(j.message || '추가하지 못했습니다.'); return; }
+        input.value = '';
+        loadTodoTemplates();
+    } catch (e) {
+        showTodoTemplateError('추가 중 오류가 발생했습니다.');
+    }
+}
+async function toggleTodoTemplate(cb) {
+    const enabled = cb.checked;
+    cb.closest('.tt-item').classList.toggle('off', !enabled);
+    try {
+        const res = await fetch(TODO_TEMPLATE_API + '/' + encodeURIComponent(cb.dataset.id), {
+            method: 'PATCH', credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled })
+        });
+        const j = await res.json();
+        if (!j.success) throw new Error(j.message);
+        showTodoTemplateError('');
+    } catch (e) {
+        // 서버에 반영되지 않았으면 화면도 되돌린다 — 체크 상태가 곧 매일 추가 여부라 어긋나면 안 된다.
+        cb.checked = !enabled;
+        cb.closest('.tt-item').classList.toggle('off', enabled);
+        showTodoTemplateError('변경하지 못했습니다.');
+    }
+}
+async function deleteTodoTemplate(id) {
+    if (!confirm('이 항목을 삭제할까요?')) return;
+    try {
+        const res = await fetch(TODO_TEMPLATE_API + '/' + encodeURIComponent(id),
+                                { method: 'DELETE', credentials: 'include' });
+        const j = await res.json();
+        if (!j.success) { showTodoTemplateError(j.message || '삭제하지 못했습니다.'); return; }
+        showTodoTemplateError('');
+        loadTodoTemplates();
+    } catch (e) {
+        showTodoTemplateError('삭제 중 오류가 발생했습니다.');
+    }
+}
+
 function closeFabMenu() {
     const menu = document.getElementById('fabMenu');
     if (menu) menu.classList.remove('open');
@@ -272,6 +412,8 @@ function closeFabMenu() {
 
     document.getElementById('fabAdminItem')
             .addEventListener('click', () => openAgentModal('admin'));
+    document.getElementById('fabTodoItem')
+            .addEventListener('click', () => openTodoTemplateModal());
 
     // 트레이너 목록은 처음 펼칠 때 한 번만 불러온다.
     const trainerItem = document.getElementById('fabTrainerItem');
@@ -356,6 +498,8 @@ function fabEsc(s) {
             if (fab) fab.remove();
             const fabMenu = document.getElementById('fabMenu');
             if (fabMenu) fabMenu.remove();
+            const ttModal = document.getElementById('todoTemplateModal');
+            if (ttModal) ttModal.remove();
         }
         lockedCategoryList = j.data.lockedCategories || [];
         setupLockedNavItems(lockedCategoryList);

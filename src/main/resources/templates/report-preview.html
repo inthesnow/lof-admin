@@ -188,7 +188,7 @@
 
     <!-- TODO 미리보기 -->
     <div class="sec-head">
-        <div class="sec-title">출근체크 시 생성될 TODO <span class="sec-sub">계산만 함 — 실제로 생성하지 않음</span><span class="sec-sub" id="todoCount"></span></div>
+        <div class="sec-title">출근체크 시 생성될 TODO <span class="sec-sub">계산만 함 — 실제로 생성하지 않음 · 매일 반복 항목은 플로팅 버튼 → TODO 리스트 설정</span><span class="sec-sub" id="todoCount"></span></div>
         <button type="button" class="btn-detail" data-target="d-todos" onclick="toggleDetail(this)">상세보기</button>
     </div>
     <div class="sec-detail" id="d-todos">
@@ -371,6 +371,10 @@ body.embed .embed-close:hover { background:var(--surface-up); color:var(--text-p
 .chip-warn {
     display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px;
     background:rgba(154,103,0,.12); color:var(--warning); font-weight:600;
+}
+.chip-day {
+    display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px;
+    background:rgba(9,105,218,.1); color:var(--accent); font-weight:600;
 }
 
 .todo-wrap { display:flex; gap:12px; padding:4px 24px 0; flex-wrap:wrap; }
@@ -846,7 +850,8 @@ function render(x) {
                         <div>${i.status === '불가'
                                 ? '<span class="chip-na">불가</span>'
                                 : (i.status === '가능' ? '<span class="chip-ok">가능</span>'
-                                                      : `<span class="chip-warn">${esc(i.status)}</span>`)}</div>
+                                : (i.status === '매일' ? '<span class="chip-day">매일</span>'
+                                                      : `<span class="chip-warn">${esc(i.status)}</span>`))}</div>
                     </div>`).join('')}
             </div>`).join('');
 

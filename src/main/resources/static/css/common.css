@@ -872,3 +872,56 @@ tbody td:first-child { color: var(--text-primary); font-weight: 500; }
     .fab-menu { right: 16px; bottom: 74px; width: calc(100vw - 32px); max-width: 260px; }
     .fab-submenu { right: auto; left: 0; bottom: auto; top: calc(100% + 6px); width: 100%; }
 }
+
+/* ── TODO 리스트 설정 팝업 ── */
+.tt-lead {
+    padding: 11px 13px;
+    margin-bottom: 12px;
+    border-radius: 8px;
+    background: var(--surface-up);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+}
+.tt-add { display: flex; gap: 8px; }
+.tt-add .form-input { flex: 1; }
+.tt-add .btn { flex: none; }
+.tt-error { margin-top: 8px; font-size: 12px; color: var(--error); }
+.tt-list { margin-top: 12px; max-height: 320px; overflow-y: auto; }
+.tt-empty { padding: 22px 0; text-align: center; font-size: 12.5px; color: var(--text-muted); }
+.tt-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+.tt-item + .tt-item { margin-top: 6px; }
+.tt-item.off { background: var(--surface-up); }
+.tt-item.off .tt-title { color: var(--text-muted); text-decoration: line-through; }
+.tt-check {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex: 1;
+    min-width: 0;
+    cursor: pointer;
+}
+.tt-check input { width: 16px; height: 16px; flex: none; cursor: pointer; accent-color: var(--accent); }
+.tt-title { font-size: 13px; color: var(--text-primary); word-break: break-all; }
+.tt-del {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px; height: 28px;
+    border: 0;
+    border-radius: 7px;
+    background: none;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+.tt-del:hover { background: rgba(207, 34, 46, .1); color: var(--error); }
