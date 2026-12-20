@@ -36,3 +36,32 @@ mysql -u linkfit -p linkfit < docs/sql/local/LOCAL_SEED_gym3_tt22_20261220.sql
   점검 쿼리가 어긋난 테이블을 출력하면, 그 테이블의 INSERT를 `product_package`처럼
   컬럼 명시 방식으로 바꿔야 합니다.
 - `users.grade`는 운영 사본에만 있고 로컬/코드에는 없어 복사 대상에서 제외합니다.
+
+---
+
+## 스키마 정렬 스크립트 (2026-12-20 추가)
+
+운영 덤프 사본과 로컬 개발 DB의 스키마가 양방향으로 어긋나 있어, `information_schema`
+전수 대조로 정리한 결과물이다. 둘 다 재실행 안전하고 **운영 DB 대상이 아니다**.
+
+| 파일 | 대상 스키마 | 내용 |
+|---|---|---|
+| `ALIGN_prod_check_to_dev_20261220.sql` | `linkfit_prod_check` | 덤프(10-22) 이후 **운영에 이미 배포된** DDL 7건을 사본에 재생. 적용 전엔 이게 전부 "운영에 없는 컬럼"으로 잡혀 진짜 미적용 항목을 가렸다. |
+| `ALIGN_dev_missing_tables_20261220.sql` | `linkfit` | 운영엔 있고 **로컬에만 없던** `iap_purchases`/`post_images` 생성. 둘 다 lof-backend 코드가 실제로 쓰는 테이블이라 로컬에서 깨져 있었다. |
+
+### 정렬 후 남은 차이 (전부 의도된 것)
+
+- `onepoint_requests.note` — 로컬에만 있는 죽은 컬럼. 매퍼는 운영에도 있는 `notes`를 쓴다. 지우려면 DROP이라 별도 승인 대상.
+- `payment_method.id` — 로컬 `bigint unsigned` vs 운영 `int unsigned`. 참조 FK 없음, 5행. 실질 영향 없어 맞추지 않는다.
+- `users.grade` — 운영에만 있는 레거시 컬럼. 코드 미사용.
+- `message` / `message_recipient` / `members` / `exercises_backup_*` / `crm_feedback_tickets_orphan_backup_*` — 운영에만 남은 레거시·백업 테이블. 코드가 테이블로 참조하지 않는 것을 grep으로 확인함. DROP은 별도 승인 대상.
+- `exercises` 인덱스 구성 차이(운영=단일 3개, 로컬=복합 2개) — 성능 특성만 다르고 커버리지는 동등.
+
+### 아직 운영 미적용인 진짜 마이그레이션
+
+`docs/sql/`(상위 폴더)에 남아 있는 아래 파일들. 2026-12-20에 덤프 사본에 2회 연속
+적용해 멱등성과 결과 스키마를 검증했으나 **운영 적용은 사람 승인 후 별도로** 해야 한다.
+
+- `PROD_DEPLOY_20261212_locker_numbering.sql` — `locker_zone.numbering_axis` / `numbering_direction`
+- `PROD_DEPLOY_20261212_product_package_gx.sql` — `product_package.gx_enabled` / `gx_duration_months` / `gx_duration_days`
+- (lof-backend) `PROD_DEPLOY_20261212_exercises_source_code.sql` — `exercises.source_code`. **로컬에도 아직 미적용**이라 이번 정렬 대상이 아니었다.
