@@ -146,6 +146,19 @@
 
 </aside>
 
+<!-- 리포팅 에이전트 미리보기 바로가기 (플로팅)
+     전 페이지에서 한 번에 들어갈 수 있도록 사이드바 fragment에 함께 둔다.
+     - 미리보기 화면 자신에서는 띄우지 않는다
+     - iframe 임베드(?embed=1)와 직원(employee) 계정에서는 아래 스크립트가 숨긴다
+     - data-category가 있어 사이드바 메뉴와 똑같이 2차 비밀번호 잠금이 걸린다 -->
+<a th:if="${activePage != 'report-preview'}"
+   th:href="@{/report-preview}" id="agentFab" class="fab-agent" data-category="report-preview"
+   title="리포팅 에이전트 미리보기" aria-label="리포팅 에이전트 미리보기">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-5h2v5zm4 0h-2V7h2v10zm4 0h-2v-7h2v7z"/></svg>
+    <span class="fab-agent-label">리포팅 에이전트 미리보기</span>
+    <span class="fab-agent-dot" aria-hidden="true"></span>
+</a>
+
 <!-- 2차 비밀번호 확인 모달 (잠긴 메뉴 진입 시) -->
 <div class="modal-overlay" id="lockUnlockModal">
     <div class="modal" style="max-width:360px">
@@ -170,6 +183,13 @@
     </div>
 </div>
 <script>
+// 다른 화면이 iframe으로 끼워 넣은 경우(/members?...&embed=1)에는 플로팅 버튼을
+// 띄우지 않는다 — 모달 안에 떠 있는 것처럼 보이고 클릭하면 iframe 안에서 이동해버린다.
+if (new URLSearchParams(location.search).get('embed') === '1') {
+    const fab = document.getElementById('agentFab');
+    if (fab) fab.remove();
+}
+
 function doLogout() {
     fetch('/api/auth/logout', { method: 'POST' })
         .then(() => { location.href = '/login?logout'; });
@@ -197,6 +217,12 @@ function doLogout() {
         if (nm && j.data.name) nm.textContent = j.data.name;
         const roleMap = { super_admin: '슈퍼 관리자', gym_admin: '헬스장 관리자', trainer: '트레이너' };
         if (rl && j.data.role) rl.textContent = roleMap[j.data.role] || j.data.role;
+        // 직원(employee)은 LockedCategoryInterceptor가 이 카테고리를 영구 차단하므로
+        // 눌러도 막히기만 하는 입구를 새로 만들지 않는다.
+        if (j.data.role === 'employee') {
+            const fab = document.getElementById('agentFab');
+            if (fab) fab.remove();
+        }
         setupLockedNavItems(j.data.lockedCategories || []);
     }).catch(() => {});
 })();
@@ -207,7 +233,7 @@ let pendingLockCategory = null;
 
 function setupLockedNavItems(lockedCategories) {
     if (!lockedCategories.length) return;
-    document.querySelectorAll('.nav-item[data-category]').forEach(a => {
+    document.querySelectorAll('.nav-item[data-category], .fab-agent[data-category]').forEach(a => {
         const category = a.getAttribute('data-category');
         if (!lockedCategories.includes(category)) return;
         a.addEventListener('click', (e) => {
