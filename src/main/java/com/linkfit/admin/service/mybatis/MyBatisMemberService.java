@@ -1,25 +1,19 @@
 package com.linkfit.admin.service.mybatis;
 
-import com.linkfit.admin.domain.CrmSale;
 import com.linkfit.admin.domain.Member;
 import com.linkfit.admin.domain.MemberFilter;
 import com.linkfit.admin.domain.MemberTicket;
 import com.linkfit.admin.domain.Membership;
 import com.linkfit.admin.domain.ProductPackage;
-import com.linkfit.admin.domain.Sale;
 import com.linkfit.admin.domain.TicketLog;
 import com.linkfit.admin.domain.Locker;
-import com.linkfit.admin.mapper.CrmSalesMapper;
 import com.linkfit.admin.mapper.LockerMapper;
 import com.linkfit.admin.mapper.MemberMapper;
-import com.linkfit.admin.mapper.SaleMapper;
-import com.linkfit.admin.mapper.SettlementLedgerMapper;
 import com.linkfit.admin.service.MemberService;
 import com.linkfit.admin.service.ProductPackageService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -34,19 +28,14 @@ public class MyBatisMemberService implements MemberService {
 
     private final MemberMapper memberMapper;
     private final ProductPackageService productPackageService;
-    private final SaleMapper saleMapper;
-    private final CrmSalesMapper crmSalesMapper;
-    private final SettlementLedgerMapper settlementLedgerMapper;
+    private final SaleRecorder saleRecorder;
     private final LockerMapper lockerMapper;
 
     public MyBatisMemberService(MemberMapper memberMapper, ProductPackageService productPackageService,
-                                 SaleMapper saleMapper, CrmSalesMapper crmSalesMapper,
-                                 SettlementLedgerMapper settlementLedgerMapper, LockerMapper lockerMapper) {
-        this.crmSalesMapper = crmSalesMapper;
+                                 SaleRecorder saleRecorder, LockerMapper lockerMapper) {
         this.memberMapper = memberMapper;
         this.productPackageService = productPackageService;
-        this.saleMapper = saleMapper;
-        this.settlementLedgerMapper = settlementLedgerMapper;
+        this.saleRecorder = saleRecorder;
         this.lockerMapper = lockerMapper;
     }
 
@@ -265,16 +254,6 @@ public class MyBatisMemberService implements MemberService {
         return start.isAfter(lastEnd.plusMonths(1)) ? "RE_INFLOW" : "RE";
     }
 
-    private static String toCrmSalesRegType(String regType) {
-        if (regType == null) return null;
-        return switch (regType) {
-            case "NEW" -> "new";
-            case "RE" -> "re";
-            case "RE_INFLOW" -> "re_inflow";
-            case "SINGLE_ITEM" -> "single_item";
-            default -> null;
-        };
-    }
 
     // 개별 상품 부여(패키지 없이 이용권/PT/락커/운동복 중 하나만 단독 등록)에서 쓰는 유형별 한글 라벨.
     // 패키지명이 없는 개별 등록은 이 라벨을 매출 화면의 상품명으로 대신 사용한다.
@@ -309,7 +288,7 @@ public class MyBatisMemberService implements MemberService {
             }
             String productName = membership.getProductName() != null
                     ? membership.getProductName() : INDIVIDUAL_TYPE_LABEL.getOrDefault(type, type);
-            recordSale(membership, type, productName, gymId);
+            saleRecorder.record(membership, type, productName, gymId);
             return;
         }
         ProductPackage pkg = productPackageService.findById(membership.getPackageId(), gymId)
@@ -382,51 +361,11 @@ public class MyBatisMemberService implements MemberService {
                 }
             }
             if (isAnchor) {
-                recordSale(row, anchor.type(), pkg.getName(), gymId);
+                saleRecorder.record(row, anchor.type(), pkg.getName(), gymId);
             }
         }
     }
 
-    // 회원관리에서 등록된 상품(대표/anchor 행)을 매출 관련 화면에 그대로 노출되도록 기록한다.
-    // sale(통계/리포트 페이지)과 crm_sales(매출 관리 페이지) 두 곳 모두에 동일한 거래를 남긴다.
-    // 실제 입금된 금액(paidAmount) 기준으로 매출을 집계한다.
-    private void recordSale(Membership row, String productType, String productName, Long gymId) {
-        Sale sale = new Sale();
-        sale.setMemberId(row.getMemberId());
-        sale.setProductName(productName);
-        sale.setProductType(productType);
-        sale.setAmount(row.getPaidAmount());
-        sale.setPaymentMethod(row.getPaymentMethod() != null ? row.getPaymentMethod() : "미지정");
-        sale.setSaleDate(row.getStartDate());
-        sale.setMemo(row.getMemo());
-        saleMapper.insert(sale, gymId);
-
-        // crm_sales.sales_type은 membership/pt/feedback_ticket만 허용하므로,
-        // PT를 제외한 모든 구성(이용권/락커/운동복)은 membership으로 매핑한다.
-        CrmSale crmSale = new CrmSale();
-        crmSale.setId(UUID.randomUUID().toString());
-        crmSale.setGymId(gymId);
-        crmSale.setMemberId(row.getMemberId());
-        crmSale.setSalesType("PT".equals(productType) ? "pt" : "membership");
-        crmSale.setRegType(toCrmSalesRegType(row.getRegType()));
-        crmSale.setAmount(BigDecimal.valueOf(row.getPaidAmount()));
-        crmSale.setSaleDate(row.getStartDate().toString());
-        String note = productName != null ? productName : "";
-        if (row.getMemo() != null && !row.getMemo().isEmpty()) {
-            note = note.isEmpty() ? row.getMemo() : note + " · " + row.getMemo();
-        }
-        crmSale.setNote(note);
-        crmSalesMapper.insert(crmSale);
-
-        // 정산 원장(settlement_ledger)에도 COUNTER 채널로 기록 — 헬스장이 이미 직접 수금한
-        // 거래라 정산 배치 계산 대상은 아니지만(recognized_at을 즉시 채워 대기열에 남지 않게
-        // 함), 채널별 매출 통계를 위해 로그로 남긴다(2026-09-27, 정산 시스템 설계).
-        // 카운터 결제는 외부 결제대행사 거래ID가 없어 이 sale 행 자체의 id를 대신 쓴다.
-        String ledgerProductId = row.getPackageId() != null ? String.valueOf(row.getPackageId()) : productType;
-        settlementLedgerMapper.insertCounterSale(
-                gymId, row.getMemberId(), ledgerProductId, productType, row.getPaidAmount(),
-                "COUNTER-" + sale.getId());
-    }
 
     @Override
     public List<MemberTicket> findTickets(String id) {

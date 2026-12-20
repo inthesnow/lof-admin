@@ -70,13 +70,16 @@ public class MyBatisMemberImportService implements MemberImportService {
     // 담당 트레이너 자동 배정(crm-1)에만 사용 — 이름 매칭과 실제 배정은 기존 서비스를 그대로 재사용한다.
     private final StaffService staffService;
     private final MemberService memberService;
+    private final SaleRecorder saleRecorder;
 
     public MyBatisMemberImportService(MemberMapper memberMapper, LockerMapper lockerMapper,
-                                      StaffService staffService, MemberService memberService) {
+                                      StaffService staffService, MemberService memberService,
+                                      SaleRecorder saleRecorder) {
         this.memberMapper = memberMapper;
         this.lockerMapper = lockerMapper;
         this.staffService = staffService;
         this.memberService = memberService;
+        this.saleRecorder = saleRecorder;
     }
 
     @Override
@@ -305,9 +308,18 @@ public class MyBatisMemberImportService implements MemberImportService {
                 memberMapper.markPtMemberType(memberId);
             }
         }
-        messages.add(alreadyExpired
+        // 화면에서 상품을 부여하는 경로와 동일하게 매출 3종에도 기록한다. 이 호출이 없어서
+        // 엑셀로 이관된 이용권이 매출 관리에 전혀 안 잡히던 버그가 있었다(2026-12-20).
+        // 실결제금액(M열)이 비어있으면 기록하지 않는다 — SaleRecorder.recordIfPaid 참고.
+        String saleProductName = m.getProductName() != null ? m.getProductName() : typeLabel;
+        boolean saleRecorded = saleRecorder.recordIfPaid(m, type, saleProductName, gymId);
+
+        String base = alreadyExpired
                 ? "이용권(" + typeLabel + ") 등록 완료 (이용종료일 미기재 — 이미 만료된 회원으로 분류)"
-                : "이용권(" + typeLabel + ") 등록 완료");
+                : "이용권(" + typeLabel + ") 등록 완료";
+        messages.add(saleRecorded
+                ? base
+                : base + " — 실결제금액이 없어 매출로는 잡히지 않습니다");
 
     }
 
@@ -377,6 +389,9 @@ public class MyBatisMemberImportService implements MemberImportService {
         m.setRegType("NEW");
         m.setMemo("타사 CRM 이관 등록");
         memberMapper.insertMembership(m, gymId);
+        // 템플릿에 락커 금액 컬럼이 없어 지금은 항상 0원 → 기록되지 않는다. 나중에 금액
+        // 컬럼이 생기면 이 호출만으로 매출에 바로 반영되도록 경로를 통일해 둔다.
+        saleRecorder.recordIfPaid(m, "LOCKER", "락커", gymId);
         messages.add(lockerNumber + "번 락커 배정 완료");
     }
 
@@ -398,6 +413,8 @@ public class MyBatisMemberImportService implements MemberImportService {
         String memo = str(row, 20, formatter);
         m.setMemo(memo != null && !memo.isBlank() ? memo : "타사 CRM 이관 등록(운동복)");
         memberMapper.insertMembership(m, gymId);
+        // 락커와 같은 이유로 지금은 항상 건너뛴다(템플릿에 운동복 금액 컬럼이 없음).
+        saleRecorder.recordIfPaid(m, "ITEM", "운동복", gymId);
         messages.add("운동복 등록 완료");
     }
 

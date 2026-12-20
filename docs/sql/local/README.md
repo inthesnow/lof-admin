@@ -65,3 +65,30 @@ mysql -u linkfit -p linkfit < docs/sql/local/LOCAL_SEED_gym3_tt22_20261220.sql
 - `PROD_DEPLOY_20261212_locker_numbering.sql` — `locker_zone.numbering_axis` / `numbering_direction`
 - `PROD_DEPLOY_20261212_product_package_gx.sql` — `product_package.gx_enabled` / `gx_duration_months` / `gx_duration_days`
 - (lof-backend) `PROD_DEPLOY_20261212_exercises_source_code.sql` — `exercises.source_code`. **로컬에도 아직 미적용**이라 이번 정렬 대상이 아니었다.
+
+---
+
+## 엑셀 일괄등록 누락 매출 백필 (2026-12-20)
+
+`BACKFILL_import_sales_20261220.sql` — **로컬 전용. 운영 미적용(지시에 따름).**
+
+엑셀 일괄등록이 `recordSale()` 경로를 타지 않아 이관 이용권이 매출에 전혀 안 잡히던
+버그의 **과거 데이터**를 메운다. 코드 수정(`SaleRecorder` 분리 + import 3개 지점 호출)은
+같은 날 함께 했고, 그 수정은 앞으로 들어올 건만 처리한다.
+
+- 대상: `paid_amount > 0` 인 행만. 엑셀 템플릿에 락커·운동복 금액 컬럼이 아예 없어
+  그쪽은 전부 0원이고, 0원 행을 만들면 매출 내역에 유령 행만 쌓인다.
+- 매출 인식일: `membership.start_date`(실제 구매일). 이관 실행일이 아니다.
+- 멱등성: `(gym_id, user_id, type, start_date, paid_amount)` 조합으로 판정.
+  대상 데이터에 이 조합 중복이 0건인 것을 확인하고 선택했다.
+- 짐투투(gym_id=3) 결과: 92건 / 45,747,000원이 `sale`·`crm_sales`·`settlement_ledger`
+  세 테이블에 동일 합계로 기록됨. 2회 연속 실행해 증가분 0건 확인.
+
+### 이 작업에서 드러난 데이터 제약 2가지
+
+1. **엑셀의 '상품명'(G열)은 DB에 저장되지 않는다.** `membership` 테이블에 `product_name`
+   컬럼 자체가 없어 등록 시점에 버려진다. 그래서 백필은 유형 라벨(이용권/PT/락커/운동복/GX)만
+   쓴다. 원래 상품명을 살리려면 원본 엑셀이 필요하다.
+2. **`membership.memo`에 회원 주소가 들어 있다** (운동복 35건 — 엑셀 메모(U열)에 주소를
+   적어 보낸 것으로 보임). 그대로 `sale.memo`/`crm_sales.note`로 옮기면 매출 화면과 CSV
+   내보내기로 개인정보가 번지므로, 백필은 메모를 복사하지 않고 고정 표식만 넣는다.
