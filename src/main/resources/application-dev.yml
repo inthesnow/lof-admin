@@ -33,9 +33,10 @@ app:
 # 로그 레벨은 logback-spring.xml springProfile(dev) 블록에서 관리
 
 # 분석 리포팅·TODO 시스템 미리보기 — 조회할 스키마 접두어.
-# 로컬 linkfit DB는 전 테이블 100행 미만이라 화면이 비어 보이므로, 미리보기 단계에서는
-# 운영 덤프 사본(linkfit_prod_check)을 읽는다. SELECT만 하며 쓰기 경로는 없다.
-# 실 데이터로 전환할 때는 이 값을 비우면 현재 접속 DB를 그대로 읽는다.
+# 비어 있으면 현재 접속 DB(linkfit)를 그대로 읽는다. SELECT만 하며 쓰기 경로는 없다.
+# 2026-12-23: 로컬 linkfit에 ZZ99 가상 지점(MAK 637명 합성 데이터, docs/seed-local 참고)을
+# 적재해 미리보기에 쓸 표본이 생겼으므로, 운영 덤프 사본(linkfit_prod_check)을 읽던 설정을
+# 비워 로컬 DB를 보게 했다. 운영 덤프와 대조해야 하면 "linkfit_prod_check." 로 되돌린다.
 report:
   preview:
-    schema: "linkfit_prod_check."
+    schema: ""

@@ -230,8 +230,9 @@
                 금지하므로 첫 글자만 남깁니다. 연락처·이메일은 애초에 조회하지 않습니다(쿼리에 컬럼이 없음).</li>
             <li><b>지점은 로그인 계정의 소속으로 고정됩니다.</b> 다른 지점 id를 넘길 수 있는 파라미터가
                 없습니다.</li>
-            <li><b>숫자를 실적으로 읽지 마세요.</b> 미리보기 단계에서는 운영 덤프 사본을 읽고 있어
-                최신 데이터가 아니고, 운영은 UTC·로컬은 KST로 저장돼 날짜 경계가 9시간 어긋납니다.</li>
+            <li><b>숫자를 실적으로 읽지 마세요.</b> <span id="srcNote">미리보기 단계에서는 운영 덤프
+                사본을 읽고 있어 최신 데이터가 아니고, 운영은 UTC·로컬은 KST로 저장돼 날짜 경계가
+                9시간 어긋납니다.</span></li>
         </ul>
     </div>
 </main>
@@ -953,8 +954,15 @@ function render(x) {
         (gym_id ${esc(x.gymId)}) — 로그인 계정의 소속 지점으로 고정<br>
         데이터 최종 기록: 회원가입 ${dt(f.lastUser)} · 이용권 ${dt(f.lastMembership)} ·
         티켓로그 ${dt(f.lastTicketLog)} · 스케줄 ${d(f.lastSchedule)} · 출퇴근 ${d(f.lastAttendance)}<br>
-        <b>운영 덤프 사본이라 최신이 아니며, 운영은 UTC·로컬은 KST로 저장돼 날짜 경계가 9시간 어긋납니다.</b>
+        <b>${x.liveSchema
+            ? '현재 접속 DB를 그대로 읽습니다 — 테스트 지점(ZZ99)은 합성 데이터입니다.'
+            : '운영 덤프 사본이라 최신이 아니며, 운영은 UTC·로컬은 KST로 저장돼 날짜 경계가 9시간 어긋납니다.'}</b>
         숫자를 실적으로 읽지 마세요.`;
+    const note = document.getElementById('srcNote');
+    if (note) note.textContent = x.liveSchema
+        ? '현재 접속 DB를 그대로 읽습니다. 테스트용 가상 지점(ZZ99)은 합성 데이터라 실적이 아닙니다.'
+        : '미리보기 단계에서는 운영 덤프 사본을 읽고 있어 최신 데이터가 아니고, 운영은 UTC·로컬은 '
+          + 'KST로 저장돼 날짜 경계가 9시간 어긋납니다.';
 
     const s = x.summary || {};
     document.getElementById('sc-members').textContent    = s.approvedMembers ?? 0;

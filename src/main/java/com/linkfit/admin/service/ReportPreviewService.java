@@ -132,6 +132,10 @@ public class ReportPreviewService {
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("schema", schema.isEmpty() ? "(현재 접속 DB)" : schema.replace(".", ""));
+        // 화면 경고 문구를 가르는 값 — 덤프 사본을 읽을 때만 "최신이 아니다 / 시간대가 9시간
+        // 어긋난다"가 참이다. 문자열(schema)을 화면에서 비교하면 라벨만 바뀌어도 깨지므로
+        // 판정 자체를 서버가 내려준다.
+        out.put("liveSchema", schema.isEmpty());
         out.put("gymId", gymId);
         out.put("gymName", mapper.findGymName(schema, gymId));
         out.put("baseDate", baseDate.toString());
