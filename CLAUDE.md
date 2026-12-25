@@ -1491,3 +1491,40 @@ Batch 0 조사 결과, 테이블 정합성 메모**가 그대로 나갔고, 24px
 거짓이 되므로 **스키마에 따라 문구가 갈리게** 했다. 판정은 화면이 `schema` 문자열을 비교하는
 대신 서버가 `liveSchema`(= `report.preview.schema`가 비었는가)로 내려준다 — 라벨만 바뀌어도
 깨지는 비교를 피하려고. 덤프를 읽을 때의 문구는 그대로 유지된다.
+
+### 3-1-32. 운영 배포 — 리포팅 미리보기·TODO 전체 (2026-12-24)
+`c27f9e8`(엑셀 일괄등록 매출 누락 수정)부터 `00aa783`까지 **12개 커밋을 운영에 반영**했다.
+리포팅 에이전트 미리보기(플로팅 버튼·팝업 리포트·차트 첫 장), TODO 리스트 설정/완료 체크,
+앱 WebView 진입점(`/report-preview/app`), 트레이너 앱 화면(`?app=1`), 그리고 엑셀 일괄등록이
+매출을 전혀 기록하지 않던 버그 수정(`SaleRecorder` 분리)이 전부 여기 포함된다.
+
+**적용 순서는 SQL 먼저, jar 나중** — 새 코드가 쓰는 테이블이 없으면 TODO 관련 호출이
+그 자리에서 500을 낸다(3-1-26과 같은 함정).
+
+- **운영 DB(2026-12-24 21:5x)**: `report_todo_templates`, `report_todo_checks` 두 테이블 생성.
+  둘 다 `CREATE TABLE IF NOT EXISTS` 순수 추가라 기존 데이터에 손댈 것이 없어 별도 백업 없이
+  적용했고, **2회 연속 실행해 멱등성과 최종 인덱스 구성까지 확인**했다.
+- **이미 적용돼 있던 것**: `PROD_DEPLOY_20261212_locker_numbering.sql`(`locker_zone.numbering_axis`/
+  `numbering_direction`)과 `PROD_DEPLOY_20261212_product_package_gx.sql`(`product_package.gx_*` 3개)은
+  **12/12 배포 때 이미 운영에 들어가 있었다**(`information_schema`로 확인). 파일만 `docs/sql/`에
+  남아 "미적용"으로 보이고 있었던 것 — 이 저장소의 관례대로 네 파일 모두 삭제했다.
+  **기록이 아니라 `information_schema`를 봐야 한다**는 3-1-26의 교훈이 또 한 번 맞았다.
+- **jar**: 기존 것(12/13 빌드)을 날짜 접미사 백업으로 남긴 뒤 교체했다(위치·명명은 3-1-27과 동일).
+  로컬 빌드와 배포본의 sha256이 일치하는 것, `Started LinkFitAdminApplication in 7.301 seconds`,
+  기동 후 ERROR 0건을 확인했다. 되돌리려면 그 백업을 제자리에 복사하고 재시작하면 된다
+  (단, 새로 만든 두 테이블은 그대로 둬도 무해 — 구버전 코드는 이 테이블을 보지 않는다).
+- **`report.preview.schema`는 운영에서 비어 있다**(`@Value("${report.preview.schema:}")` 기본값).
+  즉 운영 리포트는 **운영 DB 실데이터**를 그대로 읽는다 — 로컬에서 쓰던 덤프 사본
+  (`linkfit_prod_check`)은 운영에 존재하지 않고, 설정도 `application-dev.yml`에만 있다.
+- **`APP_BACKEND_BASE_URL`은 설정하지 않아도 된다** — `application-prod.yml`의 기본값이 맞고,
+  운영 서버에서 백엔드로 실제 아웃바운드가 나가는 것을 확인했다(무효 토큰으로 호출해 백엔드가
+  돌려준 401을 받음 = 경로가 열려 있음). 이 저장소에서 외부로 나가는 첫 경로라 확인이 필요했다.
+- **검증**: `/login` 200(공인 도메인 포함), `/dashboard`·`/members`·`/report-preview` 비로그인
+  302, 신규 API 3종(`/api/report-preview`, `…/trainers`, `…/todo-templates`) 비로그인 차단,
+  앱 브리지의 토큰 없음·무효 토큰 거절 문구까지 실제 호출로 확인. 배포 당시 오늘 5xx 0건.
+
+**남은 것 — 엑셀 일괄등록 과거분 매출 백필은 운영 미적용**: `docs/sql/local/
+BACKFILL_import_sales_20261220.sql`은 지시에 따라 로컬 전용으로 두고 있다. 코드 수정은
+**앞으로 들어올 건만** 처리하므로, 짐투투(TT22)처럼 이미 엑셀로 이관된 이용권
+(92건 / 45,747,000원)은 여전히 매출 0원으로 보인다. `sale`/`crm_sales`/`settlement_ledger`에
+행을 새로 넣는 쓰기 작업이라 별도 승인이 필요하다.
