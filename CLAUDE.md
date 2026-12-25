@@ -1717,3 +1717,27 @@ DELETE가 `gym_id=@gym` 범위를 지운다는 점을 반드시 확인할 것** 
 전체라서, 손대지 않으면 `test_trainer`를 포함한 LF01 데이터를 통째로 날린다.
 사용자 ID 접두어(`zz99_m####`/`zz99_t0#`)는 그대로 뒀다 — 식별자일 뿐이고, 정리 DELETE를
 `user_id LIKE 'zz99\_%'`로 좁힐 수 있는 유일한 수단이기도 하다.
+
+### 3-1-38. 운영 배포 — 설정·정산 화이트 UI + ClassSession.trainerId 수정 + 세일즈 사유 줄바꿈 (2026-12-26)
+`7c0956c`(3-1-34 배포 기록) 이후의 `c38e1da`·`d2f26bd`·`8a912e2`·`8bdf576`를 운영에 반영했다.
+실제로 운영 동작에 영향을 주는 건 **`ClassSession.trainerId`를 Long→String으로 고친 것**
+(3-1-35, 트레이너가 지정된 수업을 하나라도 만들면 `GET /api/classes`가 500이던 잠복 버그)과
+**설정·정산 화이트 UI + 사이드바 화이트 전환**(3-1-36), 그리고 **앱 리포트의 세일즈 사유
+줄바꿈**(3-1-35 말미)이다. `8bdf576`(ZZ99→LF01 로컬 통합)은 `docs/seed-local`과 CLAUDE.md
+문서뿐이라 운영 jar에 영향이 없다.
+
+- **스키마 변경 없는 jar 단독 배포** — 네 커밋이 건드린 파일에 마이그레이션이 하나도 없다
+  (3-1-34처럼 "SQL 먼저" 순서가 필요 없는 경우). 배포 전 `git diff --name-only`로 .sql이
+  0건인 것을 확인했다.
+- 기존 운영 jar(sha256 `0faba395…fde00`, 12-25 12:27 = 3-1-34 배포본)를 날짜 접미사로 백업
+  (위치·명명은 3-1-27과 동일, 51,799,193 bytes) 후 교체. **로컬 빌드와 배포본 sha256 일치**
+  (`26e1af8e…b6dbc` — 업로드 직후·교체 후 라이브 jar 모두 동일 확인),
+  `Started LinkFitAdminApplication in 7.401 seconds`, 기동 후 ERROR 0건. 되돌리려면 그 백업을
+  제자리에 복사하고 재시작하면 된다(DB 변경이 없어 롤백에 조건 없음).
+- jar 안의 리소스를 직접 열어 반영 확인: `ClassSession.class`의 `trainerId`가
+  `java.lang.String`(`javap -p`로 확인), `white-ui.css`와 `settlement.html`/`settings.html`
+  포함. 배포 전 운영 jar는 같은 필드가 `Long`이었다(sha256이 달라 서로 다른 빌드임도 확인).
+- 검증: `/login` 200(제목 `LinkOnFit Admin`), `/dashboard`·`/members`·`/report-preview`·
+  `/api/report-preview` 비로그인 302, `/report-preview/app` 토큰 없음 → `?reportAppError=앱
+  인증 정보가 없습니다`로 거절. **운영 관리자 세션으로 화면을 직접 열지는 않았다**(실데이터
+  노출 회피, 3-1-34와 동일 원칙) — 화면 동작은 로컬 LF01(구 ZZ99 합성 데이터)에서 끝냈다.
