@@ -108,14 +108,18 @@
     </div>
 
     <div class="detail-lead">
-        아래는 회원 단위 상세입니다. 이름이 들어가는 목록이라 기본적으로 접어 두었고,
-        필요한 항목만 <b>상세보기</b>로 펼쳐 보세요.
+        아래는 회원 단위 상세입니다. 이름·연락처가 들어가는 목록이라 기본적으로 접어 두었고,
+        필요한 항목만 <b>상세보기</b>로 펼쳐 보세요. 예상 세일즈 대상 회원 명단은
+        <b>리스트 보기</b>에 있습니다.
     </div>
 
     <!-- 트레이너별 -->
     <div class="sec-head">
         <div class="sec-title">트레이너별 예상 세일즈 <span class="sec-sub">RPT_SALES_EXPECTED</span><span class="sec-sub" id="trainerCount"></span></div>
-        <button type="button" class="btn-detail" data-target="d-trainers" onclick="toggleDetail(this)">상세보기</button>
+        <div class="sec-btns">
+            <button type="button" class="btn-detail" data-target="d-trainers" onclick="toggleDetail(this)">상세보기</button>
+            <button type="button" class="btn-detail" data-target="d-sales-list" onclick="toggleDetail(this)">리스트 보기</button>
+        </div>
     </div>
     <div class="sec-detail" id="d-trainers">
     <div class="table-wrap">
@@ -123,7 +127,7 @@
             <thead>
             <tr>
                 <th>트레이너</th>
-                <th>계정 id</th>
+                <th>연락처</th>
                 <th>담당 회원<br><span class="th-sub">trainer_members</span></th>
                 <th class="col-drift">담당 회원<br><span class="th-sub">user_profiles</span></th>
                 <th>회원권 만료 대상</th>
@@ -137,6 +141,38 @@
     </div>
     <div class="drift-note" id="driftNote"></div>
     </div>
+    <!-- 리스트 보기 — 트레이너별 "숫자" 뒤에 있는 실제 대상 회원 명단.
+         지시서 2.1.1의 대면 여부 구분(금일 대면 예정자 / 대면 예정 없는 회원)을 그대로 따른다.
+         이미 내려온 응답(expiring·ptEstimates·lessons)을 합쳐서 만들며 추가 쿼리는 없다. -->
+    <div class="sec-detail" id="d-sales-list">
+    <div class="sales-list-wrap">
+        <div class="sales-group">
+            <div class="sales-group-title">금일 대면 예정자 <span id="salesFaceCount"></span>
+                <span class="sales-group-sub">수업 중·후 대면 세일즈</span></div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr><th>회원</th><th>연락처</th><th>세일즈 사유</th><th class="col-owner">담당 트레이너</th><th class="col-when">금일 일정</th></tr>
+                    </thead>
+                    <tbody id="salesFaceTbody"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="sales-group">
+            <div class="sales-group-title">대면 예정 없는 회원 <span id="salesCallCount"></span>
+                <span class="sales-group-sub">전화·메시지 연락 세일즈</span></div>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr><th>회원</th><th>연락처</th><th>세일즈 사유</th><th class="col-owner">담당 트레이너</th><th class="col-when">금일 일정</th></tr>
+                    </thead>
+                    <tbody id="salesCallTbody"></tbody>
+                </table>
+            </div>
+        </div>
+        <div class="sales-note" id="salesNote"></div>
+    </div>
+    </div>
 
     <!-- 회원권 만료 대상자 -->
     <div class="sec-head">
@@ -147,7 +183,7 @@
     <div class="table-wrap">
         <table>
             <thead>
-            <tr><th>회원</th><th>계정 id</th><th>상품 유형</th><th>만료일</th><th>담당 트레이너</th></tr>
+            <tr><th>회원</th><th>연락처</th><th>상품 유형</th><th>만료일</th><th>담당 트레이너</th></tr>
             </thead>
             <tbody id="expiringTbody"></tbody>
         </table>
@@ -204,7 +240,7 @@
     <div class="table-wrap">
         <table>
             <thead>
-            <tr><th>회원</th><th>계정 id</th><th>가입일</th><th>가입 경과</th></tr>
+            <tr><th>회원</th><th>연락처</th><th>가입일</th><th>가입 경과</th></tr>
             </thead>
             <tbody id="unassignedTbody"></tbody>
         </table>
@@ -226,8 +262,10 @@
             <li><b>쓰기를 하지 않습니다.</b> 원천 테이블에 INSERT/UPDATE/DELETE를 하지 않고,
                 <code>report_*</code> 테이블도 만들지 않으며, 이벤트 훅·스케줄러·푸시와도 무관합니다.
                 앱(lof-front)과 백엔드(lof-backend)는 한 줄도 바뀌지 않았습니다.</li>
-            <li><b>이름은 마스킹됩니다.</b> 개발 지시서가 리포트·TODO 본문에 이름·전화번호·이메일 출력을
-                금지하므로 첫 글자만 남깁니다. 연락처·이메일은 애초에 조회하지 않습니다(쿼리에 컬럼이 없음).</li>
+            <li><b>이름과 연락처가 그대로 보입니다.</b> 개발 지시서는 리포트 본문에 이름·전화번호
+                출력을 금지했지만, 실제로 세일즈 연락을 하려면 누구인지와 연락처가 보여야 해
+                2026-12-25에 이 화면에 한해 뒤집었습니다. 식별은 계정 id 대신 연락처로 합니다.
+                이메일·대화 원문·트레이너 메모는 여전히 조회하지 않습니다(쿼리에 컬럼이 없음).</li>
             <li><b>지점은 로그인 계정의 소속으로 고정됩니다.</b> 다른 지점 id를 넘길 수 있는 파라미터가
                 없습니다.</li>
             <li><b>숫자를 실적으로 읽지 마세요.</b> <span id="srcNote">미리보기 단계에서는 운영 덤프
@@ -280,6 +318,28 @@
 .btn-detail.on    { background:var(--accent); border-color:var(--accent); color:#fff; }
 .sec-detail { display:none; }
 .sec-detail.open { display:block; }
+/* 한 섹션에 패널이 둘(상세보기·리스트 보기) 달리는 경우 버튼도 둘이다. */
+.sec-btns { display:flex; gap:6px; flex:none; }
+
+/* ── 예상 세일즈 대상 명단 ── */
+.sales-list-wrap { padding:4px 24px 0; }
+.sales-group + .sales-group { margin-top:16px; }
+.sales-group-title {
+    font-size:12.5px; font-weight:700; color:var(--text-primary);
+    margin:0 0 7px; display:flex; align-items:baseline; gap:7px; flex-wrap:wrap;
+}
+.sales-group-title span { font-weight:600; color:var(--accent); }
+.sales-group-title .sales-group-sub { font-weight:400; font-size:11.5px; color:var(--text-muted); }
+.sales-note {
+    margin:12px 0 0; font-size:11.5px; color:var(--text-muted); line-height:1.7;
+}
+.sales-reason {
+    display:inline-block; margin:1px 4px 1px 0; padding:2px 7px; border-radius:5px;
+    background:var(--surface-up); border:1px solid var(--border); font-size:11.5px;
+}
+.sales-reason.pt { border-color:var(--warning); color:var(--warning); }
+.when-inline { display:none; }
+.cell-phone { font-size:12px; color:var(--text-secondary); white-space:nowrap; }
 
 /* ── 팝업(iframe)으로 열렸을 때 ── */
 .embed-close { display:none; }
@@ -464,6 +524,20 @@ body.app .sec-detail.open {
 body.app .sec-detail .table-wrap,
 body.app .sec-detail .todo-wrap,
 body.app .sec-detail .blocked-wrap { padding-left:12px; padding-right:12px; }
+body.app .sales-list-wrap { padding:4px 12px 0; }
+body.app .sales-list-wrap .table-wrap { padding-left:0; padding-right:0; }
+body.app .sec-btns { flex-direction:column; gap:5px; }
+/* 앱은 트레이너 자기 리포트라 "담당 트레이너"가 늘 자기 이름이다 — 칸을 빼서 폭을 번다. */
+body.app .col-owner,
+body.app .col-when { display:none; }
+body.app .when-inline {
+    display:block; margin-top:2px; font-size:11px; color:var(--text-muted); white-space:nowrap;
+}
+/* 폭이 모자라면 글자를 한 자씩 끊지 말고 표를 가로로 넘긴다(.table-wrap이 스크롤한다). */
+body.app .sales-list-wrap table { min-width:300px; }
+body.app .sales-list-wrap td:first-child,
+body.app .sales-list-wrap .cell-phone,
+body.app .sales-reason { white-space:nowrap; }
 body.app .todo-card { min-width:0; }
 body.app .main { padding-bottom:28px; }
 
@@ -607,7 +681,10 @@ function toggleDetail(btn) {
     const open = box.classList.toggle('open');
     // 카드형(앱) 레이아웃에서 머리와 본문의 테두리를 이어 붙이려면 머리도 상태를 알아야 한다.
     // :has()는 iOS 15.4 미만에서 안 먹어서 클래스로 처리한다.
-    if (box.previousElementSibling) box.previousElementSibling.classList.toggle('open', open);
+    // 한 섹션에 패널이 둘이면(트레이너별: 상세보기·리스트 보기) 뒤 패널의 앞 형제는 머리가
+    // 아니라 앞 패널이다 — 거기에 .open을 붙이면 접어둔 표가 같이 펼쳐지므로 머리일 때만 붙인다.
+    const head = box.previousElementSibling;
+    if (head && head.classList.contains('sec-head')) head.classList.toggle('open', open);
     btn.classList.toggle('on', open);
     btn.textContent = open ? '접기' : '상세보기';
     // 접혀 있는 동안 캔버스 크기가 0이라 차트가 찌그러지는 것을 막는다.
@@ -697,7 +774,7 @@ function renderTrainerCharts(x) {
             ? `담당 회원 ${row.assignedByTm ?? 0}명`
             : `담당 지정 두 경로 — <code>trainer_members</code> ${row.assignedByTm ?? 0}명 ·
                <code>user_profiles</code> ${row.assignedByProfile ?? 0}명`)
-        : '이 계정 id로 지점 내 트레이너를 찾지 못했습니다.';
+        : '이 트레이너를 지점 안에서 찾지 못했습니다.';
 
     renderExpiryCharts(x);
 }
@@ -798,6 +875,22 @@ function empty(cols, msg) {
 }
 function dt(v) { return v ? String(v).replace('T', ' ').slice(0, 16) : '-'; }
 function d(v)  { return v ? String(v).slice(0, 10) : '-'; }
+/** 연락처는 숫자만 저장되므로(저장 규칙) 화면에서만 하이픈을 붙인다. */
+function formatPhone(phone) {
+    if (!phone) return '';
+    const digits = String(phone).replace(/[^0-9]/g, '');
+    if (digits.length === 11) return digits.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3');
+    if (digits.length === 10) return digits.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3');
+    return digits;
+}
+/** 연락처 칸 — 미등록이면 빈칸 대신 사유를 보여준다(세일즈 연락이 안 되는 대상이라서). */
+function phoneCell(v) {
+    const t = formatPhone(v);
+    return t ? `<span class="cell-phone">${esc(t)}</span>`
+             : '<span class="chip-na">연락처 없음</span>';
+}
+/** 이름 칸 — user_profiles.name이 비어 있는 행이 실제로 있다. */
+function nm(v) { return v ? esc(v) : '<span class="na">(이름없음)</span>'; }
 
 async function load() {
     const baseDate = document.getElementById('baseDate').value;
@@ -841,9 +934,9 @@ function applyScopeChrome(x) {
     // 앱에서는 TODO 체크가 가능하므로 "조회 전용"이라고 쓰지 않는다.
     const scopeTail = appMode ? '의 담당 회원 기준' : '의 담당 회원만 추린 리포트와 TODO · 조회 전용';
     document.getElementById('scopeNote').innerHTML = row
-        ? `<b>${esc(row.trainerName)}</b> <span style="color:var(--text-muted)">${esc(row.trainerId)}</span>
+        ? `<b>${nm(row.trainerName)}</b> <span style="color:var(--text-muted)">${esc(formatPhone(row.trainerPhone))}</span>
            ${scopeTail}` + toAdmin
-        : `<b>${esc(scopeTrainerId)}</b> — 이 계정 id로 지점 내 트레이너를 찾지 못했습니다.` + toAdmin;
+        : `<b>${esc(scopeTrainerId)}</b> — 이 트레이너를 지점 안에서 찾지 못했습니다.` + toAdmin;
     document.getElementById('sc-members-label').textContent = '담당 회원';
     // 홀딩·담당 미배정은 지점 공통이라 트레이너 리포트에서는 숨긴다.
     [hold, unas, unasHead, unasBody].forEach(el => { if (el) el.style.display = 'none'; });
@@ -941,6 +1034,95 @@ function updateTodoProgress() {
     });
 }
 
+/* ── 예상 세일즈 대상 명단 ──────────────────────────────────────────────────
+   트레이너별 표는 "몇 명"까지만 알려준다. 실제로 연락하려면 누구인지가 필요해서,
+   이미 내려온 응답을 합쳐 회원 단위 명단을 만든다(추가 쿼리 없음).
+
+   대상 = 회원권 만료 대상(재등록자·PT 제외) ∪ PT 소진 임박(평균 사용량 기준).
+   지시서 2.1.1의 세 번째 축인 "OT 상시 대상"은 OT 데이터 자체가 없어 빠진다.
+   한 회원이 두 사유에 동시에 걸릴 수 있으므로 행을 합치고 사유만 쌓는다. */
+const SALES_TYPE_LABEL = { MEMBERSHIP:'이용권', GROUP:'GX', PT:'PT', OT:'OT',
+                           LOCKER:'락커', ITEM:'운동복' };
+
+function renderSalesList(x) {
+    // 기준일 스케줄 — 대면/연락을 가르는 기준이다.
+    const lessonsOf = new Map();
+    (x.lessons || []).forEach(l => {
+        if (!l.memberId) return;
+        if (!lessonsOf.has(l.memberId)) lessonsOf.set(l.memberId, []);
+        lessonsOf.get(l.memberId).push(l);
+    });
+
+    const byMember = new Map();
+    const pick = r => {
+        const id = r.memberId;
+        if (!byMember.has(id)) {
+            byMember.set(id, {
+                memberId: id, memberName: r.memberName, memberPhone: r.memberPhone,
+                trainerId: r.trainerId, trainerName: r.trainerName, reasons: []
+            });
+        }
+        const m = byMember.get(id);
+        // 만료 행에만 있고 PT 행에만 있는 값이 서로 다를 수 있어, 비어 있는 쪽만 채운다.
+        if (!m.memberName)  m.memberName  = r.memberName;
+        if (!m.memberPhone) m.memberPhone = r.memberPhone;
+        if (!m.trainerId)   { m.trainerId = r.trainerId; m.trainerName = r.trainerName; }
+        return m;
+    };
+
+    (x.expiring || []).forEach(r => {
+        const t = SALES_TYPE_LABEL[r.productType] || r.productType;
+        pick(r).reasons.push({ kind: 'exp', text: `${t} 만료 ${d(r.endDate)}` });
+    });
+    (x.ptEstimates || []).filter(p => p.depletingSoon).forEach(p => {
+        const left = p.periodsLeft != null ? ` · ${p.periodsLeft}${p.unit} 뒤 소진 예상` : '';
+        pick(p).reasons.push({ kind: 'pt', text: `PT 잔여 ${p.remaining}회${left}` });
+    });
+
+    const rows = [...byMember.values()];
+    const face = [], call = [];
+    rows.forEach(m => (lessonsOf.has(m.memberId) ? face : call).push(m));
+    face.sort((a, b) => (lessonsOf.get(a.memberId)[0].startTime || '')
+                        .localeCompare(lessonsOf.get(b.memberId)[0].startTime || ''));
+    call.sort((a, b) => String(a.memberName || '').localeCompare(String(b.memberName || ''), 'ko'));
+
+    const rowHtml = m => {
+        const ls = lessonsOf.get(m.memberId) || [];
+        const slots = ls.map(l => `${esc(String(l.startTime).slice(0,5))} `
+                                + (l.lessonType === 'ONE_POINT' ? '원포인트' : 'PT'));
+        const when = slots.length === 0 ? '<span class="na">없음</span>' : slots.join('<br>');
+        // 앱(좁은 화면)에서는 "금일 일정" 칸을 빼고 이름 아래에 붙인다 — 칸을 하나 줄여야
+        // 이름이 한 글자씩 끊기지 않는다.
+        const inlineWhen = slots.length === 0 ? ''
+            : `<div class="when-inline">${slots.join(' · ')}</div>`;
+        return `<tr>
+            <td>${nm(m.memberName)}${inlineWhen}</td>
+            <td>${phoneCell(m.memberPhone)}</td>
+            <td>${m.reasons.map(r => `<span class="sales-reason ${r.kind === 'pt' ? 'pt' : ''}">${esc(r.text)}</span>`).join('')}</td>
+            <td class="col-owner">${m.trainerId ? nm(m.trainerName) : '<span class="chip-na">미배정</span>'}</td>
+            <td class="col-when">${when}</td>
+        </tr>`;
+    };
+
+    document.getElementById('salesFaceCount').textContent = `${face.length}명`;
+    document.getElementById('salesCallCount').textContent = `${call.length}명`;
+    document.getElementById('salesFaceTbody').innerHTML = face.length === 0
+        ? empty(5, '기준일에 만날 예정인 대상 회원이 없습니다.')
+        : face.map(rowHtml).join('');
+    document.getElementById('salesCallTbody').innerHTML = call.length === 0
+        ? empty(5, '연락 세일즈 대상이 없습니다.')
+        : call.slice(0, 300).map(rowHtml).join('');
+
+    const ptSoon = (x.ptEstimates || []).filter(p => p.depletingSoon).length;
+    const overflow = call.length > 300 ? ` (연락 대상은 300명까지만 표시 — 총 ${call.length}명)` : '';
+    const expMembers = new Set((x.expiring || []).map(r => r.memberId)).size;
+    document.getElementById('salesNote').innerHTML =
+        `대상 <b>${rows.length}명</b> — 회원권 만료 ${expMembers}명, PT 소진 임박 ${ptSoon}명`
+        + ` (두 사유에 모두 걸린 회원은 한 줄로 합쳤습니다)${overflow}.`
+        + ` 대면 여부는 기준일 스케줄 기준입니다.`
+        + ` 지시서의 "OT 상시 대상"은 OT 데이터 자체가 없어 빠져 있습니다.`;
+}
+
 function render(x) {
     if (trainerScope) x = scopeToTrainer(x);
     applyScopeChrome(x);
@@ -997,8 +1179,8 @@ function render(x) {
         : trainers.map(t => {
             const mismatch = t.assignedByTm !== t.assignedByProfile;
             return `<tr>
-                <td>${esc(t.trainerName)}</td>
-                <td style="color:var(--text-muted);font-size:12px">${esc(t.trainerId)}</td>
+                <td>${nm(t.trainerName)}</td>
+                <td>${phoneCell(t.trainerPhone)}</td>
                 <td>${t.assignedByTm ?? 0}</td>
                 <td class="col-drift" style="${mismatch ? 'color:var(--error);font-weight:600' : ''}">${t.assignedByProfile ?? 0}</td>
                 <td>${t.expiringMembers ?? 0}</td>
@@ -1015,6 +1197,9 @@ function render(x) {
          <code>trainer_members</code>에만 있음 <b>${dr.onlyInTrainerMembers ?? 0}건</b>.
          어느 쪽을 정본으로 삼을지는 아직 결정되지 않았고, 트레이너별 숫자가 그에 따라 달라집니다.`;
 
+    // 트레이너별 "숫자" 뒤의 실제 명단 — 같은 응답으로 만든다.
+    renderSalesList(x);
+
     // 만료 대상자
     const eb = document.getElementById('expiringTbody');
     const ex = x.expiring || [];
@@ -1024,8 +1209,8 @@ function render(x) {
     eb.innerHTML = ex.length === 0
         ? empty(5, '이 구간에 만료 대상이 없습니다.')
         : ex.slice(0, 200).map(r => `<tr>
-                <td>${esc(r.memberName)}</td>
-                <td style="color:var(--text-muted);font-size:12px">${esc(r.memberId)}</td>
+                <td>${nm(r.memberName)}</td>
+                <td>${phoneCell(r.memberPhone)}</td>
                 <td>${esc(r.productType)}</td>
                 <td>${d(r.endDate)}</td>
                 <td>${r.trainerId ? esc(r.trainerName) : '<span class="chip-na">미배정</span>'}</td>
@@ -1039,8 +1224,8 @@ function render(x) {
     pb.innerHTML = pt.length === 0
         ? empty(7, 'PT 잔여를 보유한 담당 회원이 없습니다.')
         : pt.map(p => `<tr>
-                <td>${esc(p.memberName)}</td>
-                <td>${esc(p.trainerName)}</td>
+                <td>${nm(p.memberName)}</td>
+                <td>${nm(p.trainerName)}</td>
                 <td style="font-weight:600">${p.remaining}</td>
                 <td>${p.usedInWindow}</td>
                 <td>${p.avgPerPeriod} / ${esc(p.unit)}</td>
@@ -1058,8 +1243,8 @@ function render(x) {
         : ls.map(l => `<tr>
                 <td>${esc(String(l.startTime).slice(0,5))} ~ ${esc(String(l.endTime).slice(0,5))}</td>
                 <td>${l.lessonType === 'ONE_POINT' ? '원포인트' : 'PT'}</td>
-                <td>${esc(l.trainerName)}</td>
-                <td>${l.memberId ? esc(l.memberName) : '<span class="na">미지정</span>'}</td>
+                <td>${nm(l.trainerName)}</td>
+                <td>${l.memberId ? nm(l.memberName) : '<span class="na">미지정</span>'}</td>
             </tr>`).join('');
 
     // TODO — 체크박스로 완료 표시를 남길 수 있다(report_todo_checks에만 저장).
@@ -1068,7 +1253,7 @@ function render(x) {
         ? '<div style="color:var(--text-muted);font-size:13px;padding:8px 0">생성될 TODO가 없습니다.</div>'
         : tw.map(t => `
             <div class="todo-card">
-                <h4>${esc(t.trainerName)}${t.trainerId ? `<span>${esc(t.trainerId)}</span>` : ''}
+                <h4>${nm(t.trainerName)}${t.trainerPhone ? `<span>${esc(formatPhone(t.trainerPhone))}</span>` : ''}
                     <span class="todo-progress" data-owner="${esc(t.trainerId || '')}"></span></h4>
                 ${(t.items || []).map(i => todoItemHtml(t, i)).join('')}
             </div>`).join('');
@@ -1083,8 +1268,8 @@ function render(x) {
     ub.innerHTML = un.length === 0
         ? empty(4, '담당 미배정 회원이 없습니다.')
         : un.slice(0, 200).map(u => `<tr>
-                <td>${esc(u.memberName)}</td>
-                <td style="color:var(--text-muted);font-size:12px">${esc(u.memberId)}</td>
+                <td>${nm(u.memberName)}</td>
+                <td>${phoneCell(u.memberPhone)}</td>
                 <td>${dt(u.joinedAt)}</td>
                 <td>${u.daysSinceJoin != null ? u.daysSinceJoin + '일' : '-'}</td>
             </tr>`).join('');

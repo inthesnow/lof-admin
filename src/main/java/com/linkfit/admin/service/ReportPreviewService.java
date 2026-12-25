@@ -22,9 +22,11 @@ import java.util.regex.Pattern;
  * <p>개발 지시서의 리포트/TODO가 실제 데이터로 어떤 모습이 되는지 확인하기 위한 화면이 쓴다.
  * 원천 테이블에 쓰기 없음, {@code report_*} 테이블 없음, 이벤트 훅·스케줄러·푸시 없음.
  *
- * <p><b>개인정보</b>: 지시서 규칙 2에 따라 이름·전화번호·이메일을 그대로 출력하지 않는다.
- * 회원/트레이너 이름은 첫 글자만 남기고 마스킹하며, 연락처·이메일은 애초에 조회하지 않는다
- * (매퍼 SELECT 목록에 해당 컬럼이 없다). 식별은 계정 id로 한다.
+ * <p><b>개인정보</b>: 지시서 규칙 2는 리포트 본문에 이름·전화번호를 출력하지 않도록 했으나,
+ * <b>2026-12-25 사용자 지시로 이 화면에 한해 뒤집었다</b> — 실제 세일즈 연락에 쓰려면 누구인지와
+ * 연락처가 보여야 한다. 이름은 마스킹하지 않고 그대로 내리고, 식별은 계정 id 대신
+ * {@code user_profiles.contact}(연락처)로 한다. 이메일·대화 원문·트레이너 메모는 여전히
+ * 조회하지 않는다(매퍼 SELECT 목록에 해당 컬럼이 없다).
  */
 @Service
 public class ReportPreviewService {
@@ -69,14 +71,12 @@ public class ReportPreviewService {
     }
 
     /**
-     * 리포트 선택 메뉴용 트레이너 목록. 이름은 리포트 본문과 같은 규칙으로 마스킹하고,
-     * 관리자가 서로 구분할 수 있도록 계정 id({@code trainerId})를 함께 내려준다
-     * (리포트 표에서도 이미 계정 id로 식별하고 있다).
+     * 리포트 선택 메뉴용 트레이너 목록. 동명이인을 가릴 수 있도록 연락처
+     * ({@code trainerPhone})를 함께 내려준다 — 계정 id는 응답에 남아 있지만(스코프 전환에
+     * 쓰인다) 화면에는 연락처를 보여준다.
      */
     public List<Map<String, Object>> trainerOptions(Long gymId) {
-        List<Map<String, Object>> rows = mapper.findTrainerList(schema, gymId);
-        rows.forEach(r -> maskInPlace(r, "trainerName"));
-        return rows;
+        return mapper.findTrainerList(schema, gymId);
     }
 
     /** 미리보기 전체 데이터. rangeType: daily | weekly | monthly */
@@ -121,12 +121,6 @@ public class ReportPreviewService {
         List<Map<String, Object>> lessons    = mapper.findScheduledLessons(schema, gymId, baseDate);
         List<Map<String, Object>> unassigned = mapper.findUnassignedMembers(schema, gymId);
         List<Map<String, Object>> holds      = mapper.findHoldMembers(schema, gymId, baseDate);
-
-        trainers.forEach(r -> maskInPlace(r, "trainerName"));
-        expiring.forEach(r -> { maskInPlace(r, "memberName"); maskInPlace(r, "trainerName"); });
-        lessons.forEach(r -> { maskInPlace(r, "memberName"); maskInPlace(r, "trainerName"); });
-        unassigned.forEach(r -> maskInPlace(r, "memberName"));
-        holds.forEach(r -> maskInPlace(r, "memberName"));
 
         List<Map<String, Object>> ptEstimates = estimatePtDepletion(ptRows, rangeType);
 
@@ -259,9 +253,11 @@ public class ReportPreviewService {
 
             Map<String, Object> e = new LinkedHashMap<>();
             e.put("memberId",    r.get("memberId"));
-            e.put("memberName",  mask(asString(r.get("memberName"))));
+            e.put("memberName",  r.get("memberName"));
+            e.put("memberPhone", r.get("memberPhone"));
             e.put("trainerId",   r.get("trainerId"));
-            e.put("trainerName", mask(asString(r.get("trainerName"))));
+            e.put("trainerName", r.get("trainerName"));
+            e.put("trainerPhone", r.get("trainerPhone"));
             e.put("remaining",   remaining);
             e.put("usedInWindow", used);
             e.put("unit",        weekly ? "주" : "개월");
@@ -392,26 +388,6 @@ public class ReportPreviewService {
     }
 
     // --- helpers ---
-
-    /** 이름 마스킹 — 첫 글자만 남긴다. 지시서 규칙 2(이름 미출력). */
-    private String mask(String name) {
-        if (name == null || name.isBlank()) {
-            return "(이름없음)";
-        }
-        String s = name.trim();
-        if (s.length() == 1) {
-            return "*";
-        }
-        return s.charAt(0) + "*".repeat(s.length() - 1);
-    }
-
-    /**
-     * MyBatis는 값이 NULL인 컬럼을 결과 Map에 아예 넣지 않는다 — containsKey로 분기하면
-     * 이름이 없는 행에서 마스킹이 통째로 건너뛰어지므로 항상 키를 채운다.
-     */
-    private void maskInPlace(Map<String, Object> row, String key) {
-        row.put(key, mask(asString(row.get(key))));
-    }
 
     private String asString(Object o) {
         return o == null ? null : String.valueOf(o);

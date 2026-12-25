@@ -78,6 +78,7 @@
     <select id="findTrainerList" resultType="map">
         SELECT tr.trainer_id AS trainerId,
                up.name       AS trainerName,
+               up.contact    AS trainerPhone,
                (SELECT COUNT(*) FROM ${schema}trainer_members tm
                  WHERE tm.trainer_id = tr.trainer_id) AS assignedMembers
           FROM (<include refid="trainersInGym"/>) tr
@@ -88,6 +89,7 @@
     <select id="findTrainerSummary" resultType="map">
         SELECT tr.trainer_id AS trainerId,
                up.name       AS trainerName,
+               up.contact    AS trainerPhone,
 
                (SELECT COUNT(*) FROM ${schema}trainer_members tm2
                  WHERE tm2.trainer_id = tr.trainer_id)            AS assignedByTm,
@@ -130,11 +132,13 @@
     <select id="findExpiringMembers" resultType="map">
         SELECT ms.user_id   AS memberId,
                up.name      AS memberName,
+               up.contact   AS memberPhone,
                ms.type      AS productType,
                DATE_FORMAT(ms.end_date,'%Y-%m-%d') AS endDate,
                DATEDIFF(ms.end_date, #{rangeStart}) AS daysFromRangeStart,
                tm.trainer_id AS trainerId,
-               tup.name      AS trainerName
+               tup.name      AS trainerName,
+               tup.contact   AS trainerPhone
           FROM ${schema}membership ms
           LEFT JOIN ${schema}user_profiles up  ON up.user_id = ms.user_id
           LEFT JOIN ${schema}trainer_members tm ON tm.member_id = ms.user_id
@@ -154,8 +158,10 @@
     <select id="findPtDepletion" resultType="map">
         SELECT tm.member_id  AS memberId,
                up.name       AS memberName,
+               up.contact    AS memberPhone,
                tm.trainer_id AS trainerId,
                tup.name      AS trainerName,
+               tup.contact   AS trainerPhone,
                COALESCE(up.pt_sessions_left, 0)
                  + COALESCE(up.service_pt_sessions_left, 0) AS remaining,
                (SELECT COUNT(*) FROM ${schema}ticket_logs tl
@@ -188,8 +194,10 @@
                TIME_FORMAT(ts.end_time,'%H:%i')         AS endTime,
                ts.trainer_id  AS trainerId,
                tup.name       AS trainerName,
+               tup.contact    AS trainerPhone,
                ts.member_id   AS memberId,
-               mup.name       AS memberName
+               mup.name       AS memberName,
+               mup.contact    AS memberPhone
           FROM ${schema}trainer_schedules ts
           LEFT JOIN ${schema}user_profiles tup ON tup.user_id = ts.trainer_id
           LEFT JOIN ${schema}user_profiles mup ON mup.user_id = ts.member_id
@@ -201,6 +209,7 @@
     <select id="findUnassignedMembers" resultType="map">
         SELECT u.user_id    AS memberId,
                up.name      AS memberName,
+               up.contact   AS memberPhone,
                DATE_FORMAT(u.created_at,'%Y-%m-%d %H:%i') AS joinedAt,
                DATEDIFF(CURDATE(), DATE(u.created_at)) AS daysSinceJoin
           FROM ${schema}users u
@@ -219,6 +228,7 @@
     <select id="findHoldMembers" resultType="map">
         SELECT mf.user_id     AS memberId,
                up.name        AS memberName,
+               up.contact     AS memberPhone,
                DATE_FORMAT(mf.freeze_start,'%Y-%m-%d') AS freezeStart,
                DATE_FORMAT(mf.freeze_end,'%Y-%m-%d')   AS freezeEnd
           FROM ${schema}member_freeze mf

@@ -590,14 +590,19 @@ function closeFabMenu() {
                     state.textContent = '이 지점에 트레이너가 없습니다.';
                     return;
                 }
-                // 이름은 리포트와 같은 규칙으로 마스킹돼 내려오므로 계정 id를 함께 보여준다.
-                sub.innerHTML = rows.map(t => `
+                // 동명이인을 가릴 수 있게 연락처를 함께 보여준다(리포트 본문과 같은 규칙).
+                // 화면 전환에 쓰는 계정 id는 data 속성으로만 남는다.
+                sub.innerHTML = rows.map(t => {
+                    const phone = fabPhone(t.trainerPhone);
+                    const name  = t.trainerName || '(이름없음)';
+                    return `
                     <button type="button" class="fab-trainer-item" data-trainer-id="${fabEsc(t.trainerId)}"
-                            data-label="${fabEsc(t.trainerName)} ${fabEsc(t.trainerId)}">
-                        <span><span class="ft-name">${fabEsc(t.trainerName)}</span>
-                              <span class="ft-id">${fabEsc(t.trainerId)}</span></span>
+                            data-label="${fabEsc(name)}${phone ? ' ' + fabEsc(phone) : ''}">
+                        <span><span class="ft-name">${fabEsc(name)}</span>
+                              <span class="ft-id">${fabEsc(phone)}</span></span>
                         <span class="ft-cnt">${Number(t.assignedMembers) || 0}명</span>
-                    </button>`).join('');
+                    </button>`;
+                }).join('');
                 sub.querySelectorAll('.fab-trainer-item').forEach(b => {
                     b.addEventListener('click', () => onPick(b.dataset.trainerId, b.dataset.label));
                 });
@@ -633,6 +638,14 @@ function closeFabMenu() {
 function fabEsc(s) {
     return String(s ?? '').replace(/[&<>"']/g, c =>
         ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+/** 연락처는 숫자만 저장되므로 화면에서만 하이픈을 붙인다. */
+function fabPhone(v) {
+    if (!v) return '';
+    const g = String(v).replace(/[^0-9]/g, '');
+    if (g.length === 11) return g.replace(/(\d{3})(\d{4})(\d{4})/, '$1-$2-$3');
+    if (g.length === 10) return g.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3');
+    return g;
 }
 (function loadUnreadCount() {
     fetch('/api/inbox/unread-count').then(r => r.json()).then(j => {
