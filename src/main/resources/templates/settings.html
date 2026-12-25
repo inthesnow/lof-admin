@@ -6,6 +6,8 @@
     <title>링크온핏 CRM — 헬스장 설정</title>
     <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
     <link rel="stylesheet" th:href="@{/css/common.css}">
+    <!-- 설정·정산 전용 화이트 스타일(2026-12-24 요청서 03~06쪽). 다른 화면은 읽지 않는다. -->
+    <link rel="stylesheet" th:href="@{/css/white-ui.css}">
     <style>
         /* ── Settings layout ── */
         .settings-body {
@@ -228,11 +230,19 @@
         .holiday-toolbar .field-group { flex: 1; min-width: 140px; }
         .type-tabs {
             display: flex; gap: 6px;
+            /* 툴바가 좁아져도 이 묶음은 줄이지 않는다 — 줄이면 버튼 글자가 깨진다.
+               대신 .holiday-toolbar가 flex-wrap이라 자리가 모자라면 아랫줄로 내려간다. */
+            flex: none;
         }
         .type-tab {
             padding: 7px 14px; border-radius: 7px; font-size: 12px; font-weight: 600;
             border: 1.5px solid var(--border); background: var(--surface-up);
             color: var(--text-secondary); cursor: pointer; transition: all 0.15s;
+            /* 2026-12-24 요청: 1,536px에서 '공휴일'·'임시휴관'의 마지막 글자가 다음 줄로
+               내려갔다. 원인은 이 버튼이 flex 항목이라 폭이 모자라면 줄어들고(flex-shrink:1)
+               글자가 접히기(white-space:normal) 때문. 둘 다 막는다. */
+            white-space: nowrap;
+            flex: none;
         }
         .type-tab.active-public  { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
         .type-tab.active-closure { border-color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); color: var(--warning); }
@@ -305,7 +315,7 @@
         }
     </style>
 </head>
-<body>
+<body class="ui-white">
 
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 <aside th:replace="~{fragments/sidebar :: sidebar('settings')}"></aside>

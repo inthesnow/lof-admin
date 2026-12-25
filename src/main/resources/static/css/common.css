@@ -16,14 +16,18 @@
     --border:        #E5E7EB;
     --sidebar-w:     220px;
 
-    /* ── Sidebar dark theme ── */
-    --sb-bg:         #1A2C50;
-    --sb-surface:    #243650;
-    --sb-border:     #2D4565;
-    --sb-text:       #94A3B8;
-    --sb-text-hover: #E2E8F0;
-    --sb-active-bg:  rgba(59,130,246,0.18);
-    --sb-active:     #93C5FD;
+    /* ── Sidebar white theme (2026-12-24 요청서 시안) ──
+       원래는 다크 네이비(#1A2C50)였다. 요청서 03~06쪽 시안이 사이드바까지 흰색이고,
+       설정·정산에서만 바꾸면 메뉴를 옮길 때마다 색이 뒤집혀 보여 전 화면을 함께 바꿨다.
+       본문 팔레트는 설정·정산에서만 white-ui.css가 덮어쓰고, 여기 값은 전 화면 공통이다. */
+    --sb-bg:         #FFFFFF;
+    --sb-surface:    #F1F5FB;   /* hover 면 */
+    --sb-border:     #DBE5F0;
+    --sb-text:       #51637E;
+    --sb-text-hover: #101B30;
+    --sb-muted:      #8A9BB4;   /* 그룹 라벨 */
+    --sb-active-bg:  #1857DF;
+    --sb-active:     #FFFFFF;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -62,7 +66,9 @@ body {
     width: 100%;
     height: auto;
     display: block;
+    /* 다크 사이드바 시절 로고를 띄우려고 뒀던 흰 상자 — 흰 바탕에서는 테두리로 대신한다. */
     background: #fff;
+    border: 1px solid var(--sb-border);
     border-radius: 8px;
     padding: 8px 10px;
 }
@@ -83,7 +89,7 @@ body {
 }
 
 .user-info { display: flex; flex-direction: column; gap: 2px; }
-.user-name { font-size: 13px; font-weight: 600; color: #F1F5F9; }
+.user-name { font-size: 13px; font-weight: 600; color: var(--sb-text-hover); }
 .user-role { font-size: 11px; color: var(--sb-text); }
 
 .sidebar-nav {
@@ -96,7 +102,7 @@ body {
 
 .nav-section-label {
     font-size: 10px; font-weight: 600;
-    color: var(--sb-text);
+    color: var(--sb-muted);
     letter-spacing: 0.8px; text-transform: uppercase;
     padding: 6px 8px 4px;
 }
@@ -112,7 +118,7 @@ body {
 }
 
 .nav-item svg { width: 17px; height: 17px; flex-shrink: 0; }
-.nav-item:hover { background: rgba(255,255,255,0.08); color: var(--sb-text-hover); }
+.nav-item:hover { background: var(--sb-surface); color: var(--sb-text-hover); }
 .nav-item.active {
     background: var(--sb-active-bg);
     color: var(--sb-active); font-weight: 600;
@@ -130,7 +136,7 @@ body {
     transition: background 0.15s, color 0.15s;
 }
 
-.logout-btn:hover { background: rgba(255,255,255,0.08); color: #FCA5A5; }
+.logout-btn:hover { background: #FDEDED; color: #CF222E; }
 
 /* ── Main layout ──────────────────────────────────────── */
 .main {

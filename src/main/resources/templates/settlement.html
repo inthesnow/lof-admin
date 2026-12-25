@@ -6,8 +6,10 @@
     <title>링크온핏 CRM — 정산 내역</title>
     <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
     <link rel="stylesheet" th:href="@{/css/common.css}">
+    <!-- 설정·정산 전용 화이트 스타일(2026-12-24 요청서 03~06쪽). 다른 화면은 읽지 않는다. -->
+    <link rel="stylesheet" th:href="@{/css/white-ui.css}">
 </head>
-<body>
+<body class="ui-white">
 
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 <aside th:replace="~{fragments/sidebar :: sidebar('settlement')}"></aside>
@@ -32,8 +34,9 @@
         <div class="summary-card"><div class="sc-val" id="sc-total">-</div><div class="sc-label">누적 지급액</div></div>
     </div>
 
-    <div style="padding:4px 24px 0;font-size:13px;font-weight:600;color:var(--text-secondary)">월별 정산 내역</div>
-    <div class="table-wrap">
+    <div class="ui-card settle-card">
+        <div class="settle-card-title">월별 정산 내역</div>
+        <div class="table-wrap">
         <table>
             <thead>
             <tr>
@@ -49,6 +52,7 @@
             <tbody id="settlementTbody">
             </tbody>
         </table>
+        </div>
     </div>
 
     <div class="note-box">
@@ -64,6 +68,16 @@
 </main>
 
 <style>
+/* 월별 정산 내역 카드 — 시안 06쪽. 표의 열·순서·내용은 그대로 두고 테두리만 입힌다. */
+.settle-card { margin: 4px 24px 0; overflow: hidden; }
+.settle-card .settle-card-title {
+    padding: 16px 20px 12px; font-size: 14px; font-weight: 700; color: var(--text-primary);
+}
+.settle-card .table-wrap { padding: 0; background: transparent; }
+.ui-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+}
+
 .summary-card {
     background: #fff; border: 1px solid var(--border); border-radius: 10px;
     padding: 14px 22px; min-width: 110px; text-align: center;
