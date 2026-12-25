@@ -1,0 +1,187 @@
+-- ZZ99(gym_id=113) → LF01(gym_id=1) 통합
+-- 로컬 linkfit 전용. 운영에는 ZZ99 지점 자체가 존재하지 않는다.
+-- 보존: test_trainer / LF01 crm_users(admin, administrator) / LF01 gym_setting
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- [0] 삭제 대상 = gym 1 소속 사용자 중 test_trainer 제외 (고아 user_gym 4행 포함)
+
+-- [1] 그 사용자들을 참조하는 모든 행 삭제
+DELETE FROM `app_feedback` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `attendance` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `body_records` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `chat_message` WHERE `sender_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `class_attendee` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `class_session` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `consult` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `crm_cs_tickets` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `crm_feedback_requests` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `crm_feedback_tickets` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `crm_membership_history` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `crm_member_assignments` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `crm_member_notes` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `crm_member_tags` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `crm_messages` WHERE `receiver_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `crm_messages` WHERE `sender_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `crm_pt_registration_type` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `crm_re_registration` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `crm_sales` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `crm_users` WHERE `app_user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `diet_records` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `exercise_media_feedback_requests` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `exercise_media_feedback_requests` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `exercise_records` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `exercise_stamp` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `feedback_request` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `feedback_request` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `gym_commission_plan` WHERE `created_by` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `iap_purchases` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `membership` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `member_freeze` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `member_tickets` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `message_conversation` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `message_conversation` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `message_reports` WHERE `reporter_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `message_reports` WHERE `target_user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `notifications` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `onepoint_cards` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `onepoint_cards` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `onepoint_requests` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `onepoint_requests` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `personal_records` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `posts` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `post_bookmarks` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `post_comments` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `post_likes` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `post_shares` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `report_todo_checks` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `routines` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `routine_target_members` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `sale` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `schedules` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `schedules` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `settlement_ledger` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `staff_attendance` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `ticket_logs` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `ticket_purchases` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_comment` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_exercise_feedbacks` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_members` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_members` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_member_memo` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_member_memo` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_onepoint_quota` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_reviews` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_reviews` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_review_likes` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_schedules` WHERE `member_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_schedules` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_schedule_settings` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `trainer_token` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `users` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_auth` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_daily_habits` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_exercise_info` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_exercise_purposes` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_favorite_exercises` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_gym` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_gym_request_log` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_medical_conditions` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_medical_history` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_profiles` WHERE `trainer_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_profiles` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_subscriptions` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_terms_agreements` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_token_balance` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+DELETE FROM `user_visit_routes` WHERE `user_id` IN ('jisoo_kim','dbc4d82d-721c-4d3b-8c01-68977b19266e','57bdc410-0137-4073-b90f-cf7db43e199c','a126970a-ec3f-490f-957f-223610690674','e0a572b1-0d86-41bd-a9a6-532675498450');
+
+-- [2] LF01 지점 스코프 트랜잭션 행 삭제 (설정·계정·소속 제외)
+DELETE FROM `attendance` WHERE gym_id = 1;
+DELETE FROM `class_session` WHERE gym_id = 1;
+DELETE FROM `consult` WHERE gym_id = 1;
+DELETE FROM `crm_announcements` WHERE gym_id = 1;
+DELETE FROM `crm_cs_tickets` WHERE gym_id = 1;
+DELETE FROM `crm_daily_stats` WHERE gym_id = 1;
+DELETE FROM `crm_feedback_requests` WHERE gym_id = 1;
+DELETE FROM `crm_feedback_tickets` WHERE gym_id = 1;
+DELETE FROM `crm_membership_history` WHERE gym_id = 1;
+DELETE FROM `crm_member_assignments` WHERE gym_id = 1;
+DELETE FROM `crm_member_notes` WHERE gym_id = 1;
+DELETE FROM `crm_member_tags` WHERE gym_id = 1;
+DELETE FROM `crm_messages` WHERE gym_id = 1;
+DELETE FROM `crm_pt_registration_type` WHERE gym_id = 1;
+DELETE FROM `crm_reregistration_notes` WHERE gym_id = 1;
+DELETE FROM `crm_re_registration` WHERE gym_id = 1;
+DELETE FROM `crm_sales` WHERE gym_id = 1;
+DELETE FROM `crm_sales_targets` WHERE gym_id = 1;
+DELETE FROM `crm_ticket_purchases` WHERE gym_id = 1;
+DELETE FROM `gym_banner` WHERE gym_id = 1;
+DELETE FROM `gym_commission_plan` WHERE gym_id = 1;
+DELETE FROM `gym_holiday` WHERE gym_id = 1;
+DELETE FROM `locker_zone` WHERE gym_id = 1;
+DELETE FROM `membership` WHERE gym_id = 1;
+DELETE FROM `member_freeze` WHERE gym_id = 1;
+DELETE FROM `member_tickets` WHERE gym_id = 1;
+DELETE FROM `product` WHERE gym_id = 1;
+DELETE FROM `product_package` WHERE gym_id = 1;
+DELETE FROM `report_todo_checks` WHERE gym_id = 1;
+DELETE FROM `report_todo_templates` WHERE gym_id = 1;
+DELETE FROM `sale` WHERE gym_id = 1;
+DELETE FROM `settlement_batch` WHERE gym_id = 1;
+DELETE FROM `settlement_ledger` WHERE gym_id = 1;
+DELETE FROM `staff_attendance` WHERE gym_id = 1;
+DELETE FROM `trainer_schedules` WHERE gym_id = 1;
+DELETE FROM `user_gym_request_log` WHERE gym_id = 1;
+
+-- [3] ZZ99 쪽 중복 행 정리 (유니크 충돌 방지)
+--     crm_users(gym_id,username) / gym_setting(gym_id) 가 LF01과 충돌한다
+DELETE FROM crm_users  WHERE gym_id = 113 AND username = 'admin';
+DELETE FROM gym_setting WHERE gym_id = 113;
+
+-- [4] ZZ99 데이터를 LF01로 이동
+UPDATE `admin_user` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `attendance` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `class_session` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `consult` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_announcements` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_cs_tickets` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_daily_stats` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_feedback_requests` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_feedback_tickets` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_membership_history` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_member_assignments` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_member_notes` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_member_tags` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_messages` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_pt_registration_type` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_reregistration_notes` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_re_registration` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_sales` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_sales_targets` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_ticket_inventory` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_ticket_purchases` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_ticket_settings` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `crm_users` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `gym_banner` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `gym_commission_plan` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `gym_holiday` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `gym_setting` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `locker_zone` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `membership` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `member_freeze` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `member_tickets` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `product` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `product_package` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `report_todo_checks` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `report_todo_templates` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `sale` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `settlement_batch` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `settlement_ledger` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `staff_attendance` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `trainer_schedules` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `user_gym` SET gym_id = 1 WHERE gym_id = 113;
+UPDATE `user_gym_request_log` SET gym_id = 1 WHERE gym_id = 113;
+
+-- [5] 빈 ZZ99 지점 제거
+DELETE FROM gym WHERE id = 113;
+
+SET FOREIGN_KEY_CHECKS = 1;

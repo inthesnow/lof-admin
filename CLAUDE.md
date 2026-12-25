@@ -1679,3 +1679,41 @@ DB 전체에 0행이라 그동안 한 번도 터지지 않았을 뿐**, 트레�
      없다.** 잠글 수 없을 뿐 아니라 `LockedCategoryInterceptor`가 카테고리를 못 찾아 그대로
      통과시키므로 **직원(employee) 계정도 이 두 화면을 볼 수 있다.** 정책상 의도인지 누락인지는
      판단이 필요해 지시대로 메뉴 추가나 잠금 범위 변경은 하지 않았다.
+
+### 3-1-37. ZZ99 지점을 LF01로 통합 — 로컬 전용 (2026-12-26)
+로컬에 테스트 지점이 둘(LF01 = 회원 1·트레이너 1의 빈 껍데기, ZZ99 = MAK 637명 합성 데이터)로
+갈려 있어 화면을 볼 때마다 지점을 갈아타야 했다. **ZZ99 데이터를 전부 LF01(gym_id=1)로 옮기고
+ZZ99 지점 행을 없앴다.** 기존 LF01 데이터는 지우되 `test_trainer`만 남겼다(사용자 지시).
+**운영에는 ZZ99 지점 자체가 없으므로 이 작업에 대응하는 운영 적용분이 없다** — 로컬 `linkfit`
+전용이고, 운영의 LF01(실제 본점)은 전혀 건드리지 않았다.
+
+- **순서가 중요하다 — LF01 삭제가 먼저, ZZ99 이동이 나중.** `crm_daily_stats`의 PK가
+  `(gym_id, stat_date)`인데 두 지점이 12-23·24·25 세 날짜를 공유해서, 이동부터 하면 PK 충돌로
+  멈춘다. 같은 이유로 `crm_users(gym_id, username)`의 `admin`과 `gym_setting(gym_id)`도
+  충돌하므로 **ZZ99 쪽 중복 행(admin·gym_setting)을 먼저 지우고** 나머지를 옮겼다.
+  남긴 쪽은 LF01의 것 — 로그인이 `LF01 / admin / admin1234` 그대로 유지된다.
+- 영향 범위는 손으로 적지 않고 `information_schema`에서 뽑았다 — `gym_id`를 가진 테이블 42개,
+  사용자를 참조하는 varchar 컬럼 87곳. **`char(36)`인 `trainer_id`/`assigned_to`는 제외했다**
+  (그건 `users.user_id`가 아니라 `crm_users.id`를 담는다).
+- **삭제 대상 사용자는 `user_gym`에서 뽑았다** — `jisoo_kim` 외에 `users` 행이 없는 **고아
+  `user_gym` 4건**이 LF01에 남아 있었고 같이 정리됐다.
+- **임시 테이블로 `IN (SELECT ...)`를 쓰면 콜레이션 충돌로 멈춘다.** 임시 테이블은 DB 기본
+  `utf8mb4_uca1400_ai_ci`로 생기는데 `message_reports.reporter_id` 등 일부 컬럼이
+  `utf8mb4_unicode_ci`라 `Illegal mix of collations`가 났다(실제로 47행에서 중단됨).
+  대상이 5건뿐이라 **리터럴 `IN ('a','b',...)`로 바꿔** 해결했다 — 문자열 리터럴은 비교 대상
+  컬럼의 콜레이션을 따라가므로 이 문제가 없다.
+- **결과(검증)**: LF01 = 회원 637 + 트레이너 6(ZZ99 5명 + `test_trainer`).
+  `gym_id=113` 잔여 0건, `jisoo_kim` 참조 0건. ZZ99 적재 당시 교차검증 수치가 그대로다 —
+  membership/sale/crm_sales 각 2,264, attendance 6,829, trainer_schedules 3,127,
+  class_session(OT) 271, consult 373, product 45, PT 보유 219, 담당배정 drift 0.
+  `LF01 / admin`으로 실제 로그인해 대시보드·회원·PT·수업·재등록·매출·리포트 전부 200,
+  리포트는 기준일 2026-12-23에서 대면 예정 48건·승인 회원 643·만료 대상 32로 기존과 동일.
+  작업 전 전체 백업: 워크스페이스 루트 `linkfit_backup_before_merge_20261226_013359.sql`.
+
+**⚠️ ZZ99 시드 스크립트는 이제 그대로 재실행할 수 없다.** `docs/seed-local/`의 스크립트가
+`SELECT id FROM gym WHERE branch_code='ZZ99'`로 지점을 찾는데 그 행이 없어져서 바로 죽는다
+(`zz99_lessons_seed.py:63`). 다시 적재해야 하면 **지점 조회를 `LF01`로 바꾸고, 맨 앞의 정리
+DELETE가 `gym_id=@gym` 범위를 지운다는 점을 반드시 확인할 것** — 지금은 그 범위가 곧 LF01
+전체라서, 손대지 않으면 `test_trainer`를 포함한 LF01 데이터를 통째로 날린다.
+사용자 ID 접두어(`zz99_m####`/`zz99_t0#`)는 그대로 뒀다 — 식별자일 뿐이고, 정리 DELETE를
+`user_id LIKE 'zz99\_%'`로 좁힐 수 있는 유일한 수단이기도 하다.
