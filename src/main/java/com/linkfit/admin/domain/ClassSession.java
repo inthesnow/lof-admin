@@ -8,7 +8,8 @@ public class ClassSession {
     private String title;
     private String type;         // GROUP, PT, OT
     private String category;     // 헬스, 필라테스, 골프, 기타
-    private Long trainerId;
+    // users.user_id (varchar) — class_session.trainer_id가 숫자 PK가 아니라 앱 계정 id다.
+    private String trainerId;
     private String trainerName;
     private LocalDate classDate;
     private LocalTime startTime;
@@ -27,8 +28,8 @@ public class ClassSession {
     public void setType(String type) { this.type = type; }
     public String getCategory() { return category; }
     public void setCategory(String category) { this.category = category; }
-    public Long getTrainerId() { return trainerId; }
-    public void setTrainerId(Long trainerId) { this.trainerId = trainerId; }
+    public String getTrainerId() { return trainerId; }
+    public void setTrainerId(String trainerId) { this.trainerId = trainerId; }
     public String getTrainerName() { return trainerName; }
     public void setTrainerName(String trainerName) { this.trainerName = trainerName; }
     public LocalDate getClassDate() { return classDate; }

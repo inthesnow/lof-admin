@@ -314,7 +314,7 @@ public class ReportPreviewService {
                 items.add(todo("auto:pt-soon", "PT 소진 임박 대상 연락",
                                soon + "명", "가능"));
             }
-            items.add(todo(null, "OT 상시 대상 확인", "OT 데이터 없음", "불가"));
+            items.add(todo(null, "OT 상시 대상 확인", "리포트 미연동", "불가"));
 
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("trainerId", trainerId);
@@ -370,8 +370,9 @@ public class ReportPreviewService {
     /** Batch 0에서 "전제가 존재하지 않음"으로 확인된 항목 — 화면에 빈 칸이 아니라 사유로 표시한다. */
     private List<Map<String, Object>> unavailableSections() {
         return List.of(
-                blocked("OT 상시 대상", "trainer_schedules.type은 PT/ONE_POINT뿐이고 OT 상품 유형도 없음. "
-                        + "user_profiles.member_type의 'OT'는 전 행이 PT이고 읽는 코드가 없는 죽은 컬럼."),
+                blocked("OT 상시 대상", "trainer_schedules.type은 PT/ONE_POINT뿐이라 OT 일정을 넣을 자리가 없고, "
+                        + "OT 상품 유형도 없다. 진행한 OT 수업은 class_session(type='OT')에 남길 수 있지만 "
+                        + "리포트가 그 테이블을 읽지 않고, '상시 대상'을 가를 기준(2026-12-25 [결정 필요])도 아직 없다."),
                 blocked("수업 취소·노쇼 대상제외", "trainer_schedules에 상태 컬럼 자체가 없어 완료/취소/노쇼를 구분할 수 없음."),
                 blocked("수업종료 O/X 연결(lesson_ref)", "종료 API 3종이 모두 회원 id만 받고 스케줄 id를 받지 않음."),
                 blocked("퇴근 누락 보정", "staff_attendance에 행 수정 시각 컬럼이 없어 '언제 퇴근했는지'를 시간으로 찾을 수 없음."),
