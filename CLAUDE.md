@@ -1739,3 +1739,27 @@ DELETE가 `gym_id=@gym` 범위를 지운다는 점을 반드시 확인할 것** 
   `/api/report-preview` 비로그인 302, `/report-preview/app` 토큰 없음 → `?reportAppError=앱
   인증 정보가 없습니다`로 거절. **운영 관리자 세션으로 화면을 직접 열지는 않았다**(실데이터
   노출 회피, 3-1-34와 동일 원칙) — 화면 동작은 로컬 LF01(구 ZZ99 합성 데이터)에서 끝냈다.
+
+### 3-1-39. 운영 데이터 보정 — 트레이너 seo·test_trainer의 `crm_users` 누락 (2026-12-26)
+LF01 `seo` 계정으로 앱 트레이너 모드 → 내 리포트를 열면 "권한이 없다"로 막혔다.
+- **원인**: 리포트 입구(`ReportAppBridgeController`)는 `crm_users.app_user_id`로 활성 trainer 행을
+  찾는데, 운영에 `seo`·`test_trainer` 행이 **아예 없었다**. 두 계정은 앱에서 `users.role=TRAINER`이고
+  LF01 승인 상태지만, 트레이너 등록(`MyBatisStaffService.promoteToTrainer`, `crm_users`를 함께
+  만든다)을 거치지 않고 role만 바뀐 것으로 보인다. 같은 지점의 나머지 트레이너 3명(`kkk0817`,
+  `mingyu990817`, `powertall134`)은 정상 연결이었다. 이 상태에서는 리포트뿐 아니라 **CRM 트레이너
+  로그인도 안 된다**.
+- **관리자 화면으로는 못 고친다** — 트레이너 등록 후보(`member-candidates`)가 이미 TRAINER인 계정을
+  빼고 보여준다. 권한 회수 후 재등록은 담당 회원 연결 등에 다른 영향이 있어 쓰지 않았다.
+- **조치(운영 DB, 사용자 승인)**: `crm_users`에 두 행만 INSERT. `promoteToTrainer`와 같은 모양 —
+  `gym_id`=LF01, `app_user_id`=`users.user_id`, `username`=이메일(없으면 user_id),
+  `password_hash`=`user_auth`(EMAIL) 해시, `role='trainer'`, `work_status='ACTIVE'`, `is_active=1`,
+  `must_change_password=0`, `hire_date`=`DATE(users.created_at)`. "LF01 승인 TRAINER + 연결 행 없음 +
+  (gym_id, username) 미중복"일 때만 넣는 조건이라 재실행해도 중복되지 않는다. 기존 행 수정·삭제 없음.
+- **결과**: 2행 INSERT·COMMIT, 두 계정 모두 LF01 / trainer / ACTIVE / 활성 확인. 운영 토큰을 만들 수
+  없어 앱 화면은 확인하지 못했다(로컬에서는 같은 행을 넣은 뒤 seo 리포트가 실제로 열림).
+- 같은 날 앱도 고쳤다 — 리포트가 거절되면 고정 문구 대신 서버가 보낸 `reportAppError` 사유를 그대로
+  보여준다(lof-front `trainer_report_page.dart`). 이번처럼 "권한 없음"만 보고 원인을 추측할 일이 줄어든다.
+- **다음에 같은 증상이면**: 해당 트레이너의 `crm_users` 행(`app_user_id`, `role`, `is_active`)부터
+  확인할 것. TRAINER인데 행이 없는 계정은 아래로 찾는다.
+  `SELECT u.user_id FROM users u JOIN user_gym ug ON ug.user_id=u.user_id WHERE u.role='TRAINER'
+  AND NOT EXISTS (SELECT 1 FROM crm_users c WHERE c.app_user_id=u.user_id AND c.role='trainer' AND c.is_active=1);`
