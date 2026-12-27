@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -287,8 +288,21 @@ public class ReportPreviewService {
             }
             out.add(e);
         }
+        out.sort(PT_URGENCY);
         return out;
     }
+
+    /**
+     * PT 목록은 급한 회원부터 — 예상 소진이 빠른 순(소진 임박이 자연히 맨 위), 같으면 잔여가
+     * 적은 순. 사용 이력이 없어 추정 불가인 회원은 뒤로 모은다.
+     * 예전엔 쿼리의 잔여 많은 순 그대로라 첫 임박 회원이 167번째에 나왔다(MAK 검수 p7).
+     */
+    static final Comparator<Map<String, Object>> PT_URGENCY = Comparator
+            .comparing((Map<String, Object> e) -> !Boolean.TRUE.equals(e.get("estimatable")))
+            .thenComparing(e -> e.get("periodsLeft") == null ? Double.MAX_VALUE
+                                                              : ((Number) e.get("periodsLeft")).doubleValue())
+            .thenComparingLong(e -> toLong(e.get("remaining")))
+            .thenComparing(e -> String.valueOf(e.get("memberId")));
 
     /**
      * 출근체크 시 생성될 TODO 미리보기 — <b>실제로 만들지 않고</b> 어떤 항목이 뜰지만 계산한다.
@@ -407,7 +421,7 @@ public class ReportPreviewService {
         return o == null ? null : String.valueOf(o);
     }
 
-    private long toLong(Object o) {
+    private static long toLong(Object o) {
         return o instanceof Number n ? n.longValue() : 0L;
     }
 
