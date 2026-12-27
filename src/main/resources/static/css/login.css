@@ -19,7 +19,7 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     background-color: #FFFFFF;
     color: var(--text-primary);
     min-height: 100vh;
@@ -174,3 +174,6 @@ body {
     font-size: 12px;
     margin-top: 28px;
 }
+
+/* 폼 요소는 브라우저 기본값이 시스템 폰트라 본문 폰트(Pretendard)를 따라가게 한다. */
+button, input, select, textarea { font-family: inherit; }
