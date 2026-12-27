@@ -1763,3 +1763,38 @@ LF01 `seo` 계정으로 앱 트레이너 모드 → 내 리포트를 열면 "권
   확인할 것. TRAINER인데 행이 없는 계정은 아래로 찾는다.
   `SELECT u.user_id FROM users u JOIN user_gym ug ON ug.user_id=u.user_id WHERE u.role='TRAINER'
   AND NOT EXISTS (SELECT 1 FROM crm_users c WHERE c.app_user_id=u.user_id AND c.role='trainer' AND c.is_active=1);`
+
+### 3-1-40. 운영 LF01 초기화 — 로컬 LF01(구 ZZ99 합성 데이터)로 교체 (2026-12-27)
+운영 LF01에 쌓여 있던 테스트 계정을 지우고, 로컬 LF01의 합성 데이터(3-1-31·3-1-35·3-1-37)를
+그대로 올렸다. **사용자 승인 작업**(운영 대량 DELETE/INSERT). **이 시점부터 운영 LF01의 회원 수·
+매출·리포트는 대부분 합성 데이터다** — 실매출·정산을 볼 때는 `zz99_` 계정을 빼고 볼 것.
+
+- **남긴 계정 4개**: `seo`·`test_trainer`(트레이너), `seo1`·`k970602m`(회원). 운동 기록·이용권 등
+  계정 데이터는 반영 전과 같다. 이 넷이 지운 계정과 주고받은 쪽지·상호작용은 지워도 된다는 지시였다.
+- **지운 것**: 위 4개를 뺀 LF01 소속 계정 57개와 그 데이터. 다른 지점에도 속한 계정 2개는 계정을
+  지우지 않고 **LF01 `user_gym` 행과 LF01 `crm_users` 행만** 지웠다. LF01 관리자 CRM 계정은 그대로다.
+- **삭제 순서**: FK가 RESTRICT/SET NULL이거나 FK가 없는 테이블(`app_feedback`, `onepoint_requests`,
+  `personal_records`, `schedules`, `trainer_review_likes`, `sale`, `consult`, `trainer_schedules`,
+  `crm_*`, `member_tickets`, `ticket_logs`, `user_gym` 등)과 기록 id로 이어진 행(`record_comment`,
+  `trainer_comment`, `exercise_stamp`, `feedback_request` 등)을 먼저 명시적으로 지우고, 마지막에
+  `users`를 지워 나머지는 CASCADE로 정리했다.
+- **넣은 것**: 23개 테이블, 31,430행. id는 운영 최댓값 바로 위로 다시 매기고 참조 컬럼
+  (`chat_message.conversation_id`, `class_attendee.class_session_id`,
+  `routine_target_members.routine_id`, `membership/sale.product_id`,
+  `exercise_records.recommended_routine_id`)도 함께 바꿨다. `crm_member_notes.author_id`는 NULL
+  (로컬 crm_users id가 운영에 없다). 운영에만 있는 `users.grade`는 기본값(`BASIC`)에 맡겼다.
+  **id는 INSERT…SELECT 안에서 계산했다** — 넣은 뒤 UPDATE로 다시 매기면 `ON UPDATE
+  CURRENT_TIMESTAMP` 때문에 `updated_at`이 전부 바뀐다(시험 실행에서 실제로 겪음).
+- **절차**: 운영 전체 백업 → 같은 스크립트를 트랜잭션 + ROLLBACK으로 시험 실행 → 결과 확인 뒤
+  COMMIT 실행. 시험 실행과 COMMIT 결과가 같았다. 백업 파일은 운영 서버 DB 백업 디렉터리의
+  `linkfit_before_lf01_reset_20261227_003553.sql.gz` — 되돌릴 때 필요하니 지우지 말 것.
+- **결과(COMMIT 뒤 새 세션에서 다시 조회)**: LF01 회원 639(합성 637 + 2) · 트레이너 7(합성 5 + 2),
+  회원관리 합계 646, 대시보드 회원 639, LF01 매출 2,310건, 합성 계정 매출 832,619,000원,
+  지운 계정의 흔적 0건.
+- **의도적으로 남긴 것**: `settlement_ledger` 행(정산 배치 항목이 RESTRICT FK로 붙어 있음),
+  `backup_*` 테이블, 원래 있던 고아 행 — 회원이 비어 있는 LF01 매출 36건(20,799,000원)은 그대로
+  LF01 매출에 잡힌다. `record_comment` 고아 5건, `trainer_exercise_feedbacks` 고아 4건도 기존 것.
+- **보안 주의**: 합성 트레이너 `zz99_t01`~`t05`는 `user_auth`를 로컬 그대로 복사해 로컬과 같은
+  비밀번호로 운영 관리자페이지에 로그인된다. 역할 기반 인가가 없어(알려진 이슈 2) 로그인하면 전
+  화면이 열린다 — 실사용 전환 전에 비밀번호를 바꾸거나 계정을 비활성화할 것.
+- **반영 전에 55명으로 보였던 이유**: 그때는 ROLLBACK 시험 실행만 끝난 상태였다.
