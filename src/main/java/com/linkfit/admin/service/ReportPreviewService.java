@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -79,6 +78,13 @@ public class ReportPreviewService {
         return mapper.findTrainerList(schema, gymId);
     }
 
+    private static final java.time.ZoneId KST = java.time.ZoneId.of("Asia/Seoul");
+
+    /** 리포트의 "오늘" — 서버 시간대가 아니라 한국 날짜. */
+    public static LocalDate todayKst() {
+        return LocalDate.now(KST);
+    }
+
     /** 미리보기 전체 데이터. rangeType: daily | weekly | monthly */
     public Map<String, Object> build(Long gymId, LocalDate baseDate, String rangeType) {
         return build(gymId, baseDate, rangeType, null);
@@ -96,7 +102,14 @@ public class ReportPreviewService {
                                       String scopeTrainerId) {
         LocalDate rangeStart;
         LocalDate rangeEnd;
-        switch (rangeType == null ? "monthly" : rangeType) {
+        // 모든 구간은 선택일에서 시작한다(2026-12-27 기획 회신 07) — 주간 7일, 월간 30일.
+        // 예전 월간은 "그 달 1일~말일"이라 만료까지 남은 일수를 1일부터 셌고, 선택일보다
+        // 앞서 이미 만료된 회원이 "만료 예정"에 남았다. 구간 시작이 선택일이면 남은 일수
+        // (daysFromRangeStart)는 곧 선택일 기준이 되고, 지난 만료는 구간 밖이라 빠진다.
+        if (rangeType == null || !java.util.Set.of("daily", "weekly", "monthly").contains(rangeType)) {
+            rangeType = "daily";
+        }
+        switch (rangeType) {
             case "daily" -> {
                 rangeStart = baseDate;
                 rangeEnd = baseDate;
@@ -106,8 +119,8 @@ public class ReportPreviewService {
                 rangeEnd = baseDate.plusDays(6);
             }
             default -> {
-                rangeStart = baseDate.with(TemporalAdjusters.firstDayOfMonth());
-                rangeEnd = baseDate.with(TemporalAdjusters.lastDayOfMonth());
+                rangeStart = baseDate;
+                rangeEnd = baseDate.plusDays(29);
             }
         }
 

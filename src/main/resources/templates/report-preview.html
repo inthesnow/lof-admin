@@ -42,9 +42,9 @@
 
         <label class="ctrl-label">집계 범위</label>
         <div class="seg" id="rangeSeg">
-            <button type="button" data-range="daily">일간</button>
+            <button type="button" data-range="daily" class="on">일간</button>
             <button type="button" data-range="weekly">주간</button>
-            <button type="button" data-range="monthly" class="on">월간</button>
+            <button type="button" data-range="monthly">월간</button>
         </div>
 
         <button type="button" class="btn-primary" onclick="load()">조회</button>
@@ -547,6 +547,10 @@ body.app .sales-list-wrap table { min-width:300px; }
 body.app .sales-list-wrap td:first-child,
 body.app .sales-list-wrap .cell-phone,
 body.app .sales-reason { white-space:nowrap; }
+/* A21: 표 칸이 좁으면 이름·'3 개월'·'여유' 칩이 한 글자씩 갈라졌다. 칸 안에서는 줄을
+   바꾸지 않고, 모자라는 폭은 .table-wrap 가로 스크롤로 넘긴다(열 순서는 그대로). */
+body.app .sec-detail td,
+body.app .chip-ok, body.app .chip-warn, body.app .chip-na { white-space:nowrap; }
 body.app .todo-card { min-width:0; }
 body.app .main { padding-bottom:28px; }
 
@@ -571,7 +575,7 @@ body.app .main { padding-bottom:28px; }
 </style>
 
 <script>
-let range = 'monthly';
+let range = 'daily';
 
 // 사이드바의 플로팅 버튼이 이 화면을 iframe 팝업으로 띄울 때 ?embed=1 로 들어온다.
 // 사이드바/헤더 메뉴를 감추고 가운데 패널 형태로 보이게 한 뒤, 닫기는 부모에게 알린다.
@@ -695,7 +699,10 @@ function toggleDetail(btn) {
     const head = box.previousElementSibling;
     if (head && head.classList.contains('sec-head')) head.classList.toggle('open', open);
     btn.classList.toggle('on', open);
-    btn.textContent = open ? '접기' : '상세보기';
+    // 버튼마다 원래 이름으로 되돌린다(A20) — 트레이너별 섹션은 '상세보기'와 '리스트 보기'
+    // 두 개라, 고정 문구로 되돌리면 둘 다 '상세보기'가 됐다.
+    if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+    btn.textContent = open ? '접기' : btn.dataset.label;
     // 접혀 있는 동안 캔버스 크기가 0이라 차트가 찌그러지는 것을 막는다.
     if (open) Object.values(charts).forEach(c => c && c.resize());
 }

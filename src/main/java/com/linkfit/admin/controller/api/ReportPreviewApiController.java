@@ -49,9 +49,11 @@ public class ReportPreviewApiController {
             @AuthenticationPrincipal CrmUserDetails principal,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate baseDate,
-            @RequestParam(required = false, defaultValue = "monthly") String range) {
+            @RequestParam(required = false, defaultValue = "daily") String range) {
 
-        LocalDate base = baseDate != null ? baseDate : LocalDate.now();
+        // 서버 JVM 시간대와 무관하게 한국 날짜로 "오늘"을 잡는다 — UTC 서버면 오전 0~9시에
+        // 전날 리포트가 열렸다(2026-12-27 기획 회신 07).
+        LocalDate base = baseDate != null ? baseDate : ReportPreviewService.todayKst();
         // 트레이너 스코프는 요청 파라미터가 아니라 토큰에서만 온다 — 앱 세션이 trainerId를
         // 바꿔 다른 트레이너의 담당 회원을 들여다볼 수 있으면 안 된다. 관리자 세션은
         // null이라 기존처럼 지점 전체를 받고 화면단에서 추린다.
@@ -84,7 +86,7 @@ public class ReportPreviewApiController {
         LocalDate todoDate;
         try {
             Object raw = body.get("baseDate");
-            todoDate = raw == null ? LocalDate.now() : LocalDate.parse(raw.toString());
+            todoDate = raw == null ? ReportPreviewService.todayKst() : LocalDate.parse(raw.toString());
         } catch (Exception e) {
             return ApiResponse.error("기준일 형식이 올바르지 않습니다.");
         }
