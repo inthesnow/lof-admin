@@ -9,7 +9,7 @@
     <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
     <link rel="stylesheet" th:href="@{/css/common.css}">
 </head>
-<body>
+<body class="rpt-white">
 
 <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
 <aside th:replace="~{fragments/sidebar :: sidebar('report-preview')}"></aside>
@@ -591,6 +591,25 @@ body.app .tag-addon { margin-left:0; margin-top:2px; }
 /* 맨 위로 올라온 TODO(트레이너 리포트)는 이 화면의 본론이라 조금 더 눈에 띄게 둔다.
    지점 전체 리포트에서는 평범한 섹션 하나라 그대로 둔다. */
 .sec-head.lifted + .sec-detail .todo-card { border-color:var(--accent); }
+
+/* ── 리포트 화이트(MAK 검수 p14, D7 "시안 값으로 통일") ──
+   본문 #14233E · 보조 #52657F · 동작 #1954D4 · 배경 #F4F7FB — 설정·정산 white-ui.css와 같은 값.
+   상품색(이용권 #225BD8 · 락커 #087F79 · 운동복 #667B9C)은 위 칩·막대에 이미 들어가 있다.
+   앱 블랙(body.app.theme-dark)이 더 구체적인 선택자라 아래에서 그대로 덮어쓴다. */
+body.rpt-white {
+    --bg:#F4F7FB; --surface:#FFFFFF; --surface-up:#F7FAFE; --border:#DBE5F0;
+    --text-primary:#14233E; --text-secondary:#52657F; --text-muted:#7A8BA3;
+    --accent:#1954D4; --accent-2:#1246B4; --accent-text:#1954D4;
+    font-variant-numeric:tabular-nums;
+}
+/* 글자 크기 체계는 관리자 화면에만 — 앱(390px)은 아래 body.app 규칙의 축소값을 쓴다. */
+body.rpt-white:not(.app) { font-size:15px; }
+body.rpt-white:not(.app) .page-title { font-size:27px; font-weight:770; letter-spacing:-.01em; }
+body.rpt-white:not(.app) .sec-title { font-size:20px; font-weight:730; }
+body.rpt-white:not(.app) .plan-num { font-size:42px; font-weight:770; }
+body.rpt-white:not(.app) table, body.rpt-white:not(.app) tbody td { font-size:14px; }
+body.rpt-white:not(.app) thead th, body.rpt-white:not(.app) .sec-sub,
+body.rpt-white:not(.app) .sc-label, body.rpt-white:not(.app) .plan-cap { font-size:13px; }
 
 /* ── 트레이너 앱 블랙(MAK 검수 p17) — 관리자 화면은 화이트 그대로 둔다 ──
    색 기준: 배경 #0C121E · 카드 #182131 · 경계 #2A3649 · 본문 #F3F6FE · 보조 #A8B4CA ·

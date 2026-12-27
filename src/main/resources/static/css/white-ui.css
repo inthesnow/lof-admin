@@ -11,11 +11,11 @@
 
 body.ui-white {
     /* 요청서가 지정한 7색 */
-    --bg:             #F4F7FC;   /* 바탕 */
+    --bg:             #F4F7FB;   /* 바탕 (2026-12-27 MAK 시안 값으로 통일) */
     --surface:        #FFFFFF;   /* 카드 */
-    --text-primary:   #101B30;   /* 제목 */
-    --text-secondary: #51637E;   /* 보조 문구 */
-    --accent:         #1857DF;   /* 주요 버튼 */
+    --text-primary:   #14233E;   /* 본문·제목 */
+    --text-secondary: #52657F;   /* 보조 문구 */
+    --accent:         #1954D4;   /* 동작·주요 버튼 */
     --border:         #DBE5F0;   /* 카드 테두리 */
     --input-border:   #C7D4E6;   /* 입력 테두리 */
 
@@ -32,7 +32,7 @@ body.ui-white .main-header {
 }
 body.ui-white .setting-card,
 body.ui-white .ui-card {
-    box-shadow: 0 1px 2px rgba(16, 27, 48, .04);
+    box-shadow: 0 1px 2px rgba(20, 35, 62, .04);
 }
 
 /* ── 입력칸: 흰 바탕에 입력 테두리 ──────────────────────────────────────── */
@@ -47,7 +47,7 @@ body.ui-white textarea.field-input {
 }
 body.ui-white .field-input:focus {
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(24, 87, 223, .12);
+    box-shadow: 0 0 0 3px rgba(25, 84, 212, .12);
 }
 body.ui-white .field-input:disabled,
 body.ui-white .field-input[disabled] {
@@ -98,7 +98,7 @@ body.ui-white .type-tab.active-closure {
 /* ── 정산 내역 ─────────────────────────────────────────────────────────── */
 body.ui-white .summary-card {
     border-color: var(--border);
-    box-shadow: 0 1px 2px rgba(16, 27, 48, .04);
+    box-shadow: 0 1px 2px rgba(20, 35, 62, .04);
 }
 body.ui-white .note-box {
     background: #F5F8FE;
