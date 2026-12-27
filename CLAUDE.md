@@ -1846,4 +1846,7 @@ LF01 `seo` 계정으로 앱 트레이너 모드 → 내 리포트를 열면 "권
 - 되돌리기: 백업 jar를 제자리에 복사하고 재시작. 새 테이블은 남겨 둬도 무해(구버전은 읽지 않는다).
 - 원격 실행은 스크립트를 `scp`로 올리고 `ssh -t ... "bash 파일"`로 돌렸다 — sudo가 터미널을 요구해
   `-t` 없이 실행하면 sudo 단계가 전부 실패한다. 비밀번호는 expect 출력에서 가렸고 사용 후 파일을 지웠다.
-- 같은 서버의 `lof-potal`은 배포 시점에 이미 `inactive`였다(이 배포와 무관, 손대지 않음).
+- 배포 전 점검에서 `lof-potal`이 `inactive`로 나왔는데 **장애가 아니다** — 운영 포털의 유닛 이름은
+  `potal.service`(`/opt/potal/potal.jar`, 17580)이고, `lof-potal.service`는 12-02에 잘못 만든 중복 유닛이라
+  12-06에 지웠다(lof-potal README '운영 서버 실제 구성' 참고). 포털을 볼 때는 `systemctl status potal`.
+
