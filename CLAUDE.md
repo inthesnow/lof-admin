@@ -1830,3 +1830,20 @@ LF01 `seo` 계정으로 앱 트레이너 모드 → 내 리포트를 열면 "권
 - 상담 관리 목록은 `ConsultMapper`의 UNION으로 합친다(`source='CONTACT'`, 보기 전용 — 삭제 버튼 없음).
   상단 신규/기존 통계(`countStats`)는 consult만 센다. **CONTACT 행의 id는 consult id와 별개라
   삭제·수정 API에 넘기지 말 것.**
+
+### 3-1-42. 운영 배포 — MAK 리포트 개편 전체 + 대면·TM 기록 (2026-12-28)
+`26e1af8e`(12-26, 3-1-38 배포본) 이후 lof-admin 10개 커밋(`da71f83` ~ `260e5e9`)을 운영에 반영했다.
+3-1-41의 결정 D1~D7, 대면 및 TM 기록·업무 보고·상담 관리 합치기, 같은 저장 요청 한 건 처리가 전부 들어간다.
+- **SQL 먼저**: `docs/sql/PROD_DEPLOY_20261228_report_contact_logs.sql`을 운영 DB에 2회 연속 실행
+  (재실행 무변경 확인). `report_contact_logs` 13개 컬럼, 인덱스 5개(`uq_rcl_request` 유니크 포함), 0행.
+  순수 추가라 백업 없이 적용했다(3-1-32와 같은 판단).
+- **jar**: 기존 것을 `lof-admin.jar.bak_20261228_002321`로 백업 후 교체. 로컬 빌드·업로드·라이브 jar
+  sha256 일치(`5a2ef44e…`), `Started LinkFitAdminApplication in 7.585 seconds`, 재시작 후 약 1분 뒤까지
+  ERROR 0건. jar 안 `ReportContactLogMapper.xml`에 `request_key` 포함 확인.
+- 검증: 서버 안 `/login` 200, `/report-preview`·`/api/report-preview/contacts` 비로그인 302,
+  공인 도메인 `/login` 200, `/report-preview/app` 토큰 없음 → `reportAppError` 안내로 리다이렉트.
+  **운영 관리자 세션으로 화면을 열지 않았다**(실데이터 노출 회피, 3-1-34 원칙) — 화면 동작은 로컬 LF01에서 검증.
+- 되돌리기: 백업 jar를 제자리에 복사하고 재시작. 새 테이블은 남겨 둬도 무해(구버전은 읽지 않는다).
+- 원격 실행은 스크립트를 `scp`로 올리고 `ssh -t ... "bash 파일"`로 돌렸다 — sudo가 터미널을 요구해
+  `-t` 없이 실행하면 sudo 단계가 전부 실패한다. 비밀번호는 expect 출력에서 가렸고 사용 후 파일을 지웠다.
+- 같은 서버의 `lof-potal`은 배포 시점에 이미 `inactive`였다(이 배포와 무관, 손대지 않음).
