@@ -131,6 +131,15 @@ public class ReportPreviewService {
 
         List<Map<String, Object>> trainers   = mapper.findTrainerSummary(schema, gymId, baseDate, rangeStart, rangeEnd);
         List<Map<String, Object>> expiring   = mapper.findExpiringMembers(schema, gymId, rangeStart, rangeEnd);
+        // 지난 만료 — 선택일이 속한 달 1일부터 선택일 전날까지. 구간이 선택일에서 시작하면서
+        // 지난 만료가 아예 안 보이게 됐는데, 상담 대상에서 빠졌을 뿐 연락할 명단이다(MAK 검수 p5).
+        // 상담 후보·건수·TODO에는 섞지 않고 별도 목록으로만 내린다. 이미 재등록한 회원은
+        // 같은 쿼리의 NOT EXISTS로 빠진다. 1일이 선택일이면 지난 구간이 없다.
+        LocalDate pastStart = baseDate.withDayOfMonth(1);
+        LocalDate pastEnd   = baseDate.minusDays(1);
+        List<Map<String, Object>> expiredPast = pastEnd.isBefore(pastStart)
+                ? List.of()
+                : mapper.findExpiringMembers(schema, gymId, pastStart, pastEnd);
         List<Map<String, Object>> ptRows     = mapper.findPtDepletion(schema, gymId, baseDate);
         List<Map<String, Object>> lessons    = mapper.findScheduledLessons(schema, gymId, baseDate);
         List<Map<String, Object>> unassigned = mapper.findUnassignedMembers(schema, gymId);
@@ -155,6 +164,9 @@ public class ReportPreviewService {
         out.put("drift", drift);
         out.put("trainers", trainers);
         out.put("expiring", expiring);
+        out.put("expiredPast", expiredPast);
+        out.put("pastStart", pastStart.toString());
+        out.put("pastEnd", pastEnd.toString());
         out.put("ptEstimates", ptEstimates);
         out.put("lessons", lessons);
         out.put("unassigned", unassigned);
@@ -187,6 +199,7 @@ public class ReportPreviewService {
         out.put("scopeTrainerId", trainerId);
         out.put("trainers", me != null ? List.of(me) : List.of());
         retainTrainer(out, "expiring", trainerId);
+        retainTrainer(out, "expiredPast", trainerId);
         retainTrainer(out, "ptEstimates", trainerId);
         retainTrainer(out, "lessons", trainerId);
         retainTrainer(out, "todos", trainerId);
