@@ -101,45 +101,26 @@ public class ReportPreviewService {
      */
     public Map<String, Object> build(Long gymId, LocalDate baseDate, String rangeType,
                                       String scopeTrainerId) {
-        LocalDate rangeStart;
-        LocalDate rangeEnd;
-        // 모든 구간은 선택일에서 시작한다(2026-12-27 기획 회신 07) — 주간 7일, 월간 30일.
-        // 예전 월간은 "그 달 1일~말일"이라 만료까지 남은 일수를 1일부터 셌고, 선택일보다
-        // 앞서 이미 만료된 회원이 "만료 예정"에 남았다. 구간 시작이 선택일이면 남은 일수
-        // (daysFromRangeStart)는 곧 선택일 기준이 되고, 지난 만료는 구간 밖이라 빠진다.
         if (rangeType == null || !java.util.Set.of("daily", "weekly", "monthly").contains(rangeType)) {
             rangeType = "daily";
         }
-        switch (rangeType) {
-            case "daily" -> {
-                rangeStart = baseDate;
-                rangeEnd = baseDate;
-            }
-            case "weekly" -> {
-                rangeStart = baseDate;
-                rangeEnd = baseDate.plusDays(6);
-            }
-            default -> {
-                rangeStart = baseDate;
-                rangeEnd = baseDate.plusDays(29);
-            }
-        }
+        Ranges rg = Ranges.of(baseDate, rangeType);
+        LocalDate rangeStart = rg.rangeStart();
+        LocalDate rangeEnd   = rg.rangeEnd();
 
         Map<String, Object> summary   = nz(mapper.findGymSummary(schema, gymId, baseDate, rangeStart, rangeEnd));
         Map<String, Object> drift     = nz(mapper.findAssignmentDrift(schema, gymId));
         Map<String, Object> freshness = nz(mapper.findDataFreshness(schema));
 
         List<Map<String, Object>> trainers   = mapper.findTrainerSummary(schema, gymId, baseDate, rangeStart, rangeEnd);
-        List<Map<String, Object>> expiring   = mapper.findExpiringMembers(schema, gymId, rangeStart, rangeEnd);
-        // 지난 만료 — 선택일이 속한 달 1일부터 선택일 전날까지. 구간이 선택일에서 시작하면서
-        // 지난 만료가 아예 안 보이게 됐는데, 상담 대상에서 빠졌을 뿐 연락할 명단이다(MAK 검수 p5).
-        // 상담 후보·건수·TODO에는 섞지 않고 별도 목록으로만 내린다. 이미 재등록한 회원은
-        // 같은 쿼리의 NOT EXISTS로 빠진다. 1일이 선택일이면 지난 구간이 없다.
-        LocalDate pastStart = baseDate.withDayOfMonth(1);
-        LocalDate pastEnd   = baseDate.minusDays(1);
-        List<Map<String, Object>> expiredPast = pastEnd.isBefore(pastStart)
+        List<Map<String, Object>> expiring   = mapper.findExpiringMembers(schema, gymId, baseDate, rangeStart, rangeEnd);
+        // 지난 만료·월초 명부 구간은 Ranges에 설명이 있다. 상담 후보·건수·TODO에는 섞지 않는다.
+        List<Map<String, Object>> expiredPast = rg.pastEnd() == null
                 ? List.of()
-                : mapper.findExpiringMembers(schema, gymId, pastStart, pastEnd);
+                : mapper.findExpiringMembers(schema, gymId, baseDate, rg.pastStart(), rg.pastEnd());
+        List<Map<String, Object>> rosterNext = rg.rosterStart() == null
+                ? List.of()
+                : mapper.findExpiringMembers(schema, gymId, baseDate, rg.rosterStart(), rg.rosterEnd());
         List<Map<String, Object>> ptRows     = mapper.findPtDepletion(schema, gymId, baseDate);
         List<Map<String, Object>> lessons    = mapper.findScheduledLessons(schema, gymId, baseDate);
         List<Map<String, Object>> unassigned = mapper.findUnassignedMembers(schema, gymId);
@@ -165,8 +146,13 @@ public class ReportPreviewService {
         out.put("trainers", trainers);
         out.put("expiring", expiring);
         out.put("expiredPast", expiredPast);
-        out.put("pastStart", pastStart.toString());
-        out.put("pastEnd", pastEnd.toString());
+        out.put("pastStart", baseDate.withDayOfMonth(1).toString());
+        out.put("pastEnd", baseDate.minusDays(1).toString());
+        out.put("rosterNext", rosterNext);
+        if (rg.rosterStart() != null) {
+            out.put("rosterStart", rg.rosterStart().toString());
+            out.put("rosterEnd", rg.rosterEnd().toString());
+        }
         out.put("ptEstimates", ptEstimates);
         out.put("lessons", lessons);
         out.put("unassigned", unassigned);
@@ -200,6 +186,7 @@ public class ReportPreviewService {
         out.put("trainers", me != null ? List.of(me) : List.of());
         retainTrainer(out, "expiring", trainerId);
         retainTrainer(out, "expiredPast", trainerId);
+        retainTrainer(out, "rosterNext", trainerId);
         retainTrainer(out, "ptEstimates", trainerId);
         retainTrainer(out, "lessons", trainerId);
         retainTrainer(out, "todos", trainerId);
@@ -432,6 +419,45 @@ public class ReportPreviewService {
 
     private String asString(Object o) {
         return o == null ? null : String.valueOf(o);
+    }
+
+    /**
+     * 리포트가 조회하는 날짜 구간(2026-12-27 결정 1·2).
+     *
+     * <ul>
+     *   <li>집계 구간 — 일간 = 선택일, 주간 = 선택일이 든 일요일~토요일, 월간 = 선택일이 든 달
+     *       1일~말일. 주간·월간은 선택일보다 앞에서 시작할 수 있어 화면이 선택일 기준 남은/지난을 가른다.</li>
+     *   <li>지난 만료(past) — 선택일이 든 달 1일부터, 집계 구간 시작과 선택일 중 이른 날의 전날까지.
+     *       구간 안의 지난 만료는 집계 구간 쪽에 이미 들어 있으므로 그 앞쪽만 따로 조회한다.
+     *       월간은 구간이 1일부터라 비어 있다({@code pastEnd == null}).</li>
+     *   <li>월초 명부(roster, 월간만) — 다음 달 1일~15일. 월초에 뽑는 회원권 명부와 대조용이다.</li>
+     * </ul>
+     */
+    record Ranges(LocalDate rangeStart, LocalDate rangeEnd,
+                  LocalDate pastStart, LocalDate pastEnd,
+                  LocalDate rosterStart, LocalDate rosterEnd) {
+        static Ranges of(LocalDate base, String type) {
+            LocalDate start, end;
+            switch (type) {
+                case "weekly" -> { start = weekStartSunday(base); end = start.plusDays(6); }
+                case "monthly" -> { start = base.withDayOfMonth(1); end = base.withDayOfMonth(base.lengthOfMonth()); }
+                default -> { start = base; end = base; }
+            }
+            LocalDate pastStart = base.withDayOfMonth(1);
+            LocalDate pastEnd = (start.isBefore(base) ? start : base).minusDays(1);
+            if (pastEnd.isBefore(pastStart)) { pastStart = null; pastEnd = null; }
+            LocalDate rosterStart = null, rosterEnd = null;
+            if ("monthly".equals(type)) {
+                rosterStart = end.plusDays(1);
+                rosterEnd = rosterStart.withDayOfMonth(15);
+            }
+            return new Ranges(start, end, pastStart, pastEnd, rosterStart, rosterEnd);
+        }
+    }
+
+    /** 선택일이 든 주의 일요일(결정 2: 주간 = 일요일~토요일). DayOfWeek는 월=1 … 일=7. */
+    static LocalDate weekStartSunday(LocalDate d) {
+        return d.minusDays(d.getDayOfWeek().getValue() % 7);
     }
 
     private static long toLong(Object o) {

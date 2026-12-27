@@ -56,6 +56,7 @@ public interface ReportPreviewMapper {
     /** 회원권 만료 대상자 — 재등록자(동일 type의 이후 시작 건 보유)는 제외. PT는 대상 아님. */
     List<Map<String, Object>> findExpiringMembers(@Param("schema") String schema,
                                                   @Param("gymId") Long gymId,
+                                                  @Param("baseDate") LocalDate baseDate,
                                                   @Param("rangeStart") LocalDate rangeStart,
                                                   @Param("rangeEnd") LocalDate rangeEnd);
 

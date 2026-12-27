@@ -8,8 +8,6 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
     <link rel="stylesheet" th:href="@{/css/common.css}">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-    <script>Chart.defaults.font.family = "'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";</script>
 </head>
 <body>
 
@@ -29,6 +27,7 @@
                 </div>
             </div>
         </div>
+        <button type="button" class="theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="화면 테마 바꾸기"></button>
         <button type="button" class="embed-close" id="embedClose" onclick="closeEmbed()"
                 title="닫기" aria-label="닫기">
             <svg viewBox="0 0 24 24" fill="currentColor" width="20" height="20"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
@@ -46,6 +45,11 @@
             <button type="button" data-range="weekly">주간</button>
             <button type="button" data-range="monthly">월간</button>
         </div>
+        <!-- 일간에서 당일·익일 전환(MAK 검수 p9·p10) — 지점 날짜(KST) 기준. 월말·연말에도 다음 날로 넘어간다. -->
+        <div class="seg" id="daySeg" hidden>
+            <button type="button" data-day="0">당일</button>
+            <button type="button" data-day="1">익일</button>
+        </div>
 
         <button type="button" class="btn-primary" onclick="load()">조회</button>
         <span class="ctrl-hint" id="rangeHint"></span>
@@ -57,63 +61,61 @@
         <div class="src-body" id="srcBody">불러오는 중…</div>
     </div>
 
-    <!-- 요약 카드 -->
-    <div class="card-row">
-        <div class="summary-card"><div class="sc-val" id="sc-members">-</div><div class="sc-label" id="sc-members-label">승인 회원</div></div>
-        <div class="summary-card warning"><div class="sc-val" id="sc-expiring">-</div><div class="sc-label">회원권 만료 대상</div></div>
-        <div class="summary-card"><div class="sc-val" id="sc-pt">-</div><div class="sc-label">PT 잔여 보유자</div></div>
-        <div class="summary-card success"><div class="sc-val" id="sc-lessons">-</div><div class="sc-label">기준일 대면 예정</div></div>
-        <div class="summary-card" id="card-hold"><div class="sc-val" id="sc-hold">-</div><div class="sc-label">홀딩 중</div></div>
-        <div class="summary-card error" id="card-unassigned"><div class="sc-val" id="sc-unassigned">-</div><div class="sc-label">담당 미배정</div></div>
+    <!-- 상담 계획 — 첫 화면(MAK 검수 p1·p3·p4). 상담 후보 수와 남은 만료 일정, 담당자별 후보를
+         먼저 보여주고 숫자를 누르면 같은 조건의 명단이 열린다. 응답(expiring·ptEstimates·lessons)을
+         화면에서 합친다 — 추가 쿼리 없음. -->
+    <div class="plan-grid" id="planGrid">
+        <div class="plan-card plan-main">
+            <div class="plan-top">
+                <div>
+                    <div class="plan-cap" id="planCap">상담 후보</div>
+                    <div class="plan-num"><span id="planTotal">-</span><small>명</small></div>
+                </div>
+                <button type="button" class="btn-primary" onclick="openCand({})">명단 보기 →</button>
+            </div>
+            <div class="plan-note">두 조건에 모두 해당하는 회원도 한 번만 셉니다.</div>
+            <div class="plan-split">
+                <button type="button" class="plan-tile" onclick="openCand({kind:'exp'})">
+                    <span class="pt-cap">회원권 만료</span><b id="planExpN">-</b><em id="planExpItems"></em></button>
+                <button type="button" class="plan-tile tile-pt" onclick="openCand({kind:'pt'})">
+                    <span class="pt-cap">PT 소진 임박</span><b id="planPtN">-</b><em id="planPtNote"></em></button>
+            </div>
+            <div class="plan-face" id="planFace"></div>
+        </div>
+        <div class="plan-card plan-sched">
+            <div class="plan-cap">남은 만료 일정 <b id="schedN"></b></div>
+            <div class="sched-rows" id="schedRows"></div>
+            <div class="sched-legend"><i class="lg t-mem"></i>이용권 <i class="lg t-lock"></i>락커 <i class="lg t-item"></i>운동복 <span>· 상품 수</span></div>
+            <div class="plan-foot" id="schedFoot"></div>
+        </div>
+    </div>
+    <div class="plan-card plan-trainers" id="planTrainers">
+        <div class="plan-cap">담당자별 상담 후보 <span class="plan-cap-sub">상담 후보는 회원 한 명당 한 번만 셉니다.</span></div>
+        <div class="table-wrap">
+            <table class="pt-table">
+                <thead>
+                <tr><th>담당자</th><th class="num">담당 회원</th><th class="num">만료</th><th class="num">PT 임박</th><th class="col-bar">상담 후보</th><th class="num">회원 명단</th></tr>
+                </thead>
+                <tbody id="planTrainerTbody"></tbody>
+            </table>
+        </div>
+        <div class="plan-foot" id="planTrainerFoot"></div>
     </div>
 
-    <!-- 첫 화면 — 차트 요약 (대시보드와 같은 Chart.js 사용) -->
-    <div class="chart-grid">
-        <div class="chart-card">
-            <div class="chart-title" id="chartTitle1">담당 배정 현황
-                <span class="chart-sub">승인 회원 기준</span></div>
-            <div class="donut-box">
-                <canvas id="assignDonut"></canvas>
-                <div class="donut-mid">
-                    <div class="donut-num" id="assignPct">-</div>
-                    <div class="donut-cap" id="assignCap">배정률</div>
-                </div>
-            </div>
-            <div class="chart-foot" id="assignFoot">-</div>
-        </div>
-
-        <div class="chart-card">
-            <div class="chart-title" id="chartTitle2">트레이너별 담당 회원
-                <span class="chart-sub">회원 배정 기준</span></div>
-            <div class="bar-box"><canvas id="trainerBar"></canvas></div>
-            <div class="chart-foot" id="trainerFoot">-</div>
-        </div>
-
-        <div class="chart-card">
-            <div class="chart-title">만료까지 남은 기간
-                <span class="chart-sub">집계 구간 내 만료 대상</span></div>
-            <div class="bar-box"><canvas id="expiryBar"></canvas></div>
-            <div class="chart-foot" id="expiryFoot">-</div>
-        </div>
-
-        <div class="chart-card">
-            <div class="chart-title">만료 대상 상품 구성
-                <span class="chart-sub">이용권 유형별</span></div>
-            <div class="donut-box">
-                <canvas id="typeDonut"></canvas>
-                <div class="donut-mid">
-                    <div class="donut-num" id="typeTotal">-</div>
-                    <div class="donut-cap">건</div>
-                </div>
-            </div>
-            <div class="chart-foot" id="typeFoot">-</div>
-        </div>
+    <!-- 요약 카드 -->
+    <div class="card-row">
+        <div class="summary-card"><div class="sc-val" id="sc-members">-</div><div class="sc-label" id="sc-members-label">승인 회원</div><div class="sc-basis" id="sc-members-basis"></div></div>
+        <div class="summary-card warning"><div class="sc-val" id="sc-expiring">-</div><div class="sc-label">회원권 만료 대상</div><div class="sc-basis" id="sc-expiring-basis"></div></div>
+        <div class="summary-card"><div class="sc-val" id="sc-pt">-</div><div class="sc-label">PT 잔여 보유자</div><div class="sc-basis">서비스 PT 포함</div></div>
+        <div class="summary-card success"><div class="sc-val" id="sc-lessons">-</div><div class="sc-label">기준일 대면 예정</div><div class="sc-basis">일정 건수 · 사람 수 아님</div></div>
+        <div class="summary-card" id="card-hold"><div class="sc-val" id="sc-hold">-</div><div class="sc-label">홀딩 중</div><div class="sc-basis">기준일 홀딩 기록</div></div>
+        <div class="summary-card error" id="card-unassigned"><div class="sc-val" id="sc-unassigned">-</div><div class="sc-label">담당 미배정</div><div class="sc-basis">두 배정 경로 모두 없음</div></div>
     </div>
 
     <div class="detail-lead">
         아래는 회원 단위 상세입니다. 이름·연락처가 들어가는 목록이라 기본적으로 접어 두었고,
-        필요한 항목만 <b>상세보기</b>로 펼쳐 보세요. 예상 세일즈 대상 회원 명단은
-        <b>리스트 보기</b>에 있습니다.
+        필요한 항목만 <b>상세보기</b>로 펼쳐 보세요. 상담 후보 명단은 위의
+        <b>명단 보기</b>에서 조건별로 엽니다.
     </div>
 
     <!-- 트레이너별 -->
@@ -121,7 +123,6 @@
         <div class="sec-title">트레이너별 예상 세일즈 <span class="sec-sub">RPT_SALES_EXPECTED</span><span class="sec-sub" id="trainerCount"></span></div>
         <div class="sec-btns">
             <button type="button" class="btn-detail" data-target="d-trainers" aria-controls="d-trainers" aria-expanded="false" onclick="toggleDetail(this)">상세보기</button>
-            <button type="button" class="btn-detail" data-target="d-sales-list" aria-controls="d-sales-list" aria-expanded="false" onclick="toggleDetail(this)">리스트 보기</button>
         </div>
     </div>
     <div class="sec-detail" id="d-trainers">
@@ -144,39 +145,6 @@
     </div>
     <div class="drift-note" id="driftNote"></div>
     </div>
-    <!-- 리스트 보기 — 트레이너별 "숫자" 뒤에 있는 실제 대상 회원 명단.
-         지시서 2.1.1의 대면 여부 구분(금일 대면 예정자 / 대면 예정 없는 회원)을 그대로 따른다.
-         이미 내려온 응답(expiring·ptEstimates·lessons)을 합쳐서 만들며 추가 쿼리는 없다. -->
-    <div class="sec-detail" id="d-sales-list">
-    <div class="sales-list-wrap">
-        <div class="sales-group">
-            <div class="sales-group-title"><span class="js-day">금일</span> 대면 예정자 <span id="salesFaceCount"></span>
-                <span class="sales-group-sub">수업 중·후 대면 세일즈</span></div>
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                    <tr><th>회원</th><th>연락처</th><th class="col-reason">세일즈 사유</th><th class="col-owner">담당 트레이너</th><th class="col-when"><span class="js-day">금일</span> 일정</th></tr>
-                    </thead>
-                    <tbody id="salesFaceTbody"></tbody>
-                </table>
-            </div>
-        </div>
-        <div class="sales-group">
-            <div class="sales-group-title">대면 예정 없는 회원 <span id="salesCallCount"></span>
-                <span class="sales-group-sub">전화·메시지 연락 세일즈</span></div>
-            <div class="table-wrap">
-                <table>
-                    <thead>
-                    <tr><th>회원</th><th>연락처</th><th class="col-reason">세일즈 사유</th><th class="col-owner">담당 트레이너</th><th class="col-when"><span class="js-day">금일</span> 일정</th></tr>
-                    </thead>
-                    <tbody id="salesCallTbody"></tbody>
-                </table>
-            </div>
-        </div>
-        <div class="sales-note" id="salesNote"></div>
-    </div>
-    </div>
-
     <!-- 회원권 만료 대상자 -->
     <div class="sec-head">
         <div class="sec-title">회원권 만료 대상자 <span class="sec-sub">재등록자 제외 · PT 제외</span><span class="sec-sub" id="expiringCount"></span></div>
@@ -187,6 +155,7 @@
         <div class="seg" id="expSeg">
             <button type="button" data-exp="upcoming" class="on" aria-pressed="true">남은 만료 <span id="expUpN"></span></button>
             <button type="button" data-exp="past" aria-pressed="false">지난 만료 <span id="expPastN"></span></button>
+            <button type="button" data-exp="roster" aria-pressed="false" id="expRosterBtn" hidden>다음 달 1~15일 <span id="expRosterN"></span></button>
         </div>
         <span class="exp-hint" id="expHint"></span>
     </div>
@@ -283,30 +252,169 @@
                 9시간 어긋납니다.</span></li>
         </ul>
     </div>
+    <!-- 상담 후보 명단(MAK 검수 p14·p16) — 닫아도 필터·검색·정렬·쪽 위치를 유지한다. -->
+    <div class="cand-overlay" id="candOverlay" hidden>
+        <div class="cand-dialog" role="dialog" aria-modal="true" aria-labelledby="candTitle">
+            <div class="cand-head">
+                <div>
+                    <div class="cand-title" id="candTitle">상담 후보</div>
+                    <div class="cand-sub" id="candSub"></div>
+                </div>
+                <button type="button" class="cand-close" onclick="closeCand()" aria-label="닫기">
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                </button>
+            </div>
+            <div class="cand-chips" id="candChips"></div>
+            <div class="cand-tools">
+                <input type="search" id="candSearch" class="ctrl-input" placeholder="이름·연락처 검색" aria-label="이름·연락처 검색">
+                <select id="candTrainer" class="ctrl-input" aria-label="담당자"></select>
+                <select id="candSort" class="ctrl-input" aria-label="정렬">
+                    <option value="urgent">만료·소진 임박순</option>
+                    <option value="recent">최근 만료순</option>
+                    <option value="name">이름순</option>
+                    <option value="trainer">담당자순</option>
+                </select>
+                <button type="button" class="cand-reset" onclick="resetCand()">초기화</button>
+                <span class="cand-count" id="candCount"></span>
+            </div>
+            <div class="table-wrap">
+                <table class="cand-table">
+                    <thead>
+                    <tr><th>회원</th><th>연락처</th><th class="col-owner">담당자</th><th class="c-end">만료일</th><th class="c-prod">대상 상품</th><th class="c-pt">PT 잔여 · 소진 예상</th><th class="c-chk">확인</th></tr>
+                    </thead>
+                    <tbody id="candTbody"></tbody>
+                </table>
+            </div>
+            <div class="cand-pager">
+                <span id="candRange"></span>
+                <div>
+                    <button type="button" id="candPrev" onclick="pageCand(-1)">‹ 이전</button>
+                    <span id="candPage"></span>
+                    <button type="button" id="candNext" onclick="pageCand(1)">다음 ›</button>
+                </div>
+            </div>
+            <div class="cand-note" id="candNote"></div>
+        </div>
+    </div>
 </main>
 
 <style>
-/* ── 첫 화면: 차트 요약 ── */
-.chart-grid {
-    display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));
-    gap:14px; padding:4px 24px 0;
+/* ── 첫 화면: 상담 계획(MAK 검수 p1·p3·p4) ── */
+.plan-grid { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:14px; padding:16px 24px 0; }
+.plan-card {
+    background:var(--surface); border:1px solid var(--border); border-radius:12px;
+    padding:16px 18px; box-shadow:0 1px 3px rgba(0,0,0,.05); min-width:0;
 }
-.chart-card {
-    background:#fff; border:1px solid var(--border); border-radius:12px;
-    padding:16px 18px 14px; box-shadow:0 1px 3px rgba(0,0,0,.05);
-    display:flex; flex-direction:column;
+.plan-trainers { margin:14px 24px 0; }
+.plan-cap { font-size:13px; font-weight:700; color:var(--text-primary); }
+.plan-cap b { color:var(--accent); margin-left:4px; }
+.plan-cap-sub { font-size:11.5px; font-weight:500; color:var(--text-muted); margin-left:6px; }
+.plan-top { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.plan-num { font-size:40px; font-weight:800; color:var(--accent); line-height:1.1; font-variant-numeric:tabular-nums; }
+.plan-num small { font-size:15px; font-weight:600; margin-left:3px; color:var(--text-secondary); }
+.plan-note { font-size:11.5px; color:var(--text-muted); margin:4px 0 12px; }
+.plan-split { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.plan-tile {
+    display:flex; flex-direction:column; align-items:flex-start; gap:2px; text-align:left;
+    padding:11px 13px; border:1px solid var(--border); border-radius:10px;
+    background:rgba(34,91,216,.05); cursor:pointer; font:inherit; color:inherit;
 }
-.chart-title { font-size:13px; font-weight:700; color:var(--text-primary); margin-bottom:10px; }
-.chart-sub   { font-size:11px; font-weight:500; color:var(--text-muted); margin-left:6px; }
-.chart-foot  { font-size:12px; color:var(--text-muted); margin-top:10px; line-height:1.6; }
-.donut-box   { position:relative; height:160px; }
-.bar-box     { position:relative; height:160px; }
-.donut-mid {
-    position:absolute; inset:0; display:flex; flex-direction:column;
-    align-items:center; justify-content:center; pointer-events:none;
+.plan-tile:hover { border-color:var(--accent); }
+.plan-tile.tile-pt { background:rgba(26,127,55,.06); }
+.plan-tile .pt-cap { font-size:12px; font-weight:600; color:var(--text-secondary); }
+.plan-tile b { font-size:22px; font-weight:800; color:var(--text-primary); font-variant-numeric:tabular-nums; }
+.plan-tile b::after { content:'명'; font-size:12px; font-weight:600; margin-left:2px; color:var(--text-secondary); }
+.plan-tile em { font-style:normal; font-size:11.5px; color:var(--text-muted); }
+.plan-face { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
+.plan-link {
+    border:0; background:none; padding:0; font:inherit; font-size:12px; font-weight:600;
+    color:var(--accent); cursor:pointer;
 }
-.donut-num { font-size:22px; font-weight:700; color:var(--text-primary); line-height:1.1; }
-.donut-cap { font-size:11px; color:var(--text-muted); margin-top:2px; }
+.plan-link:hover { text-decoration:underline; }
+.plan-link.muted { color:var(--text-secondary); font-weight:500; }
+.plan-foot { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:10px;
+             font-size:12px; color:var(--text-muted); }
+.sched-rows { margin-top:10px; display:flex; flex-direction:column; gap:7px; }
+.sched-row {
+    display:grid; grid-template-columns:52px 44px minmax(0,1fr) auto; align-items:center; gap:8px;
+    border:0; background:none; padding:2px 0; font:inherit; color:inherit; text-align:left; cursor:pointer;
+}
+.sched-row:hover .sched-sum { color:var(--accent); }
+.sched-left { font-size:11.5px; font-weight:700; color:var(--accent); white-space:nowrap; }
+.sched-date { font-size:12.5px; font-weight:700; font-variant-numeric:tabular-nums; }
+.sched-bar { display:flex; height:18px; border-radius:5px; overflow:hidden; background:var(--surface-up); }
+.sched-bar span { display:flex; align-items:center; justify-content:center; min-width:16px;
+                  font-size:10.5px; font-weight:700; color:#fff; }
+.sched-bar .t-mem, .lg.t-mem  { background:#225BD8; }
+.sched-bar .t-lock, .lg.t-lock { background:#087F79; }
+.sched-bar .t-item, .lg.t-item { background:#667B9C; }
+.sched-sum { font-size:12px; font-weight:600; color:var(--text-secondary); white-space:nowrap; font-variant-numeric:tabular-nums; }
+.sched-empty { font-size:12.5px; color:var(--text-muted); padding:8px 0; }
+.sched-legend { display:flex; align-items:center; gap:5px; margin-top:10px; font-size:11px; color:var(--text-muted); }
+.sched-legend .lg { width:9px; height:9px; border-radius:2px; display:inline-block; margin-left:6px; }
+.sched-legend .lg:first-child { margin-left:0; }
+.pt-table th.num, .pt-table td.num { text-align:right; font-variant-numeric:tabular-nums; }
+.pt-table .col-bar { width:34%; }
+.cand-bar { display:flex; align-items:center; gap:8px; }
+.cand-bar i { flex:1; height:8px; border-radius:4px; background:var(--surface-up); overflow:hidden; display:block; }
+.cand-bar i b { display:block; height:100%; background:var(--accent); border-radius:4px; }
+.cand-bar span { min-width:34px; text-align:right; font-weight:700; font-variant-numeric:tabular-nums; }
+.row-check td { color:var(--text-muted); }
+.row-sum td { border-top:2px solid var(--border); }
+.plan-card .table-wrap { padding:0; margin-top:8px; }
+.pt-inline, .chk-inline { display:none; }
+.cand-dialog .table-wrap { padding:0; }
+@media (max-width: 900px) { .plan-grid { grid-template-columns:1fr; } }
+
+/* ── 상담 후보 명단(팝업) ── */
+.cand-overlay {
+    position:fixed; inset:0; z-index:300; background:rgba(17,24,39,.45);
+    display:flex; align-items:flex-start; justify-content:center; padding:32px 16px; overflow-y:auto;
+}
+.cand-overlay[hidden] { display:none; }
+.cand-dialog {
+    width:100%; max-width:1080px; background:var(--surface); border-radius:14px;
+    box-shadow:0 18px 50px rgba(17,24,39,.3); padding:18px 20px 16px;
+}
+.cand-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+.cand-title { font-size:18px; font-weight:800; color:var(--text-primary); }
+.cand-sub { font-size:12px; color:var(--text-muted); margin-top:3px; }
+.cand-close {
+    width:34px; height:34px; border:1px solid var(--border); border-radius:9px; flex:none;
+    background:var(--surface); color:var(--text-secondary); cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center;
+}
+.cand-chips { display:flex; gap:6px; flex-wrap:wrap; margin:14px 0 10px; }
+.cand-chip {
+    padding:6px 11px; border:1px solid var(--border); border-radius:8px; background:var(--surface-up);
+    font-size:12.5px; font-weight:600; color:var(--text-secondary); cursor:pointer; white-space:nowrap;
+}
+.cand-chip b { margin-left:4px; font-variant-numeric:tabular-nums; }
+.cand-chip.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+.cand-chip:disabled { opacity:.45; cursor:default; }
+.cand-tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px; }
+.cand-tools input[type=search] { min-width:180px; }
+.cand-reset { border:0; background:none; color:var(--accent); font-size:12.5px; font-weight:600; cursor:pointer; }
+.cand-count { margin-left:auto; font-size:12px; color:var(--text-muted); }
+.cand-table td { vertical-align:top; }
+.cand-table .cand-name { font-weight:700; white-space:nowrap; }
+.cand-table .cand-meta { display:block; font-size:11px; font-weight:400; color:var(--text-muted); margin-top:2px; }
+.chk { display:inline-block; padding:1px 8px; border-radius:10px; font-size:11px; font-weight:700; white-space:nowrap; }
+.chk.left  { background:rgba(34,91,216,.1); color:#225BD8; }
+.chk.today { background:rgba(207,34,46,.1); color:var(--error); }
+.chk.ago   { background:var(--surface-up); color:var(--text-secondary); }
+.chk.pt    { background:rgba(26,127,55,.12); color:var(--success); }
+.chk + .chk { margin-left:4px; }
+.cand-pager { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px;
+              font-size:12px; color:var(--text-muted); }
+.cand-pager button {
+    padding:5px 11px; border:1px solid var(--border); border-radius:7px; background:var(--surface);
+    font-size:12px; cursor:pointer; color:var(--text-secondary);
+}
+.cand-pager button:disabled { opacity:.4; cursor:default; }
+.cand-pager #candPage { margin:0 8px; }
+.cand-note { margin-top:10px; padding-top:10px; border-top:1px solid var(--border);
+             font-size:11.5px; color:var(--text-muted); line-height:1.7; }
 
 /* ── 상세 섹션 접기 ── */
 .detail-lead {
@@ -331,24 +439,6 @@
 /* 한 섹션에 패널이 둘(상세보기·리스트 보기) 달리는 경우 버튼도 둘이다. */
 .sec-btns { display:flex; gap:6px; flex:none; }
 
-/* ── 예상 세일즈 대상 명단 ── */
-.sales-list-wrap { padding:4px 24px 0; }
-.sales-group + .sales-group { margin-top:16px; }
-.sales-group-title {
-    font-size:12.5px; font-weight:700; color:var(--text-primary);
-    margin:0 0 7px; display:flex; align-items:baseline; gap:7px; flex-wrap:wrap;
-}
-.sales-group-title span { font-weight:600; color:var(--accent); }
-.sales-group-title .sales-group-sub { font-weight:400; font-size:11.5px; color:var(--text-muted); }
-.sales-note {
-    margin:12px 0 0; font-size:11.5px; color:var(--text-muted); line-height:1.7;
-}
-.sales-reason {
-    display:inline-block; margin:1px 4px 1px 0; padding:2px 7px; border-radius:5px;
-    background:var(--surface-up); border:1px solid var(--border); font-size:11.5px;
-}
-.sales-reason.pt { border-color:var(--warning); color:var(--warning); }
-.when-inline, .reason-inline { display:none; }
 .cell-phone { font-size:12px; color:var(--text-secondary); white-space:nowrap; }
 
 /* ── 팝업(iframe)으로 열렸을 때 ── */
@@ -426,7 +516,7 @@ body.app .embed-close { display:none !important; }
 
 .card-row { display:flex; gap:12px; padding:16px 24px; flex-wrap:wrap; }
 .summary-card {
-    background:#fff; border:1px solid var(--border); border-radius:10px;
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
     padding:14px 22px; min-width:110px; text-align:center; box-shadow:0 1px 3px rgba(0,0,0,.05);
 }
 .summary-card.warning .sc-val { color:var(--warning); }
@@ -434,6 +524,8 @@ body.app .embed-close { display:none !important; }
 .summary-card.error   .sc-val { color:var(--error); }
 .sc-val   { font-size:24px; font-weight:700; color:var(--accent); }
 .sc-label { font-size:12px; color:var(--text-muted); margin-top:2px; }
+/* 숫자마다 세는 기준 — 다른 화면 숫자와 다를 때 이유를 바로 읽게(MAK 검수 p11). */
+.sc-basis { font-size:10.5px; color:var(--text-muted); margin-top:3px; opacity:.85; white-space:nowrap; }
 
 .sec-title {
     padding:18px 24px 6px; font-size:13px; font-weight:700; color:var(--text-primary);
@@ -461,9 +553,15 @@ body.app .embed-close { display:none !important; }
 .exp-bar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:4px 24px 8px; }
 .exp-hint { font-size:12px; color:var(--text-muted); }
 .exp-ago { display:block; font-size:11px; color:var(--text-muted); }
-.chip-past { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px; font-weight:600;
-             background:var(--surface-up); color:var(--text-secondary); white-space:nowrap; }
-.exp-items .chip-day { white-space:nowrap; }
+/* 결정 4: 부가상품만 끝나는 회원도 대상에 넣되 구분한다 — 칩 색은 MAK 화이트 스펙의 상품색. */
+.exp-chip { display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px; font-weight:600; white-space:nowrap; }
+.exp-chip.t-mem  { background:rgba(34,91,216,.12);  color:#225BD8; }
+.exp-chip.t-lock { background:rgba(8,127,121,.12);  color:#087F79; }
+.exp-chip.t-item { background:rgba(102,123,156,.16); color:#4F617D; }
+.exp-chip.past   { background:var(--surface-up); color:var(--text-secondary); }
+.tag-addon { display:inline-block; margin-left:6px; padding:0 6px; border:1px solid #087F79; border-radius:8px;
+             font-size:10px; font-weight:600; color:#087F79; vertical-align:1px; white-space:nowrap; }
+body.app .tag-addon { margin-left:0; margin-top:2px; }
 .chip-day {
     display:inline-block; padding:1px 7px; border-radius:10px; font-size:11px;
     background:rgba(9,105,218,.1); color:var(--accent); font-weight:600;
@@ -471,7 +569,7 @@ body.app .embed-close { display:none !important; }
 
 .todo-wrap { display:flex; gap:12px; padding:4px 24px 0; flex-wrap:wrap; }
 .todo-card {
-    background:#fff; border:1px solid var(--border); border-radius:10px;
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
     padding:14px 16px; min-width:260px; flex:1 1 260px; box-shadow:0 1px 3px rgba(0,0,0,.05);
 }
 .todo-card h4 { margin:0 0 10px; font-size:13px; color:var(--text-primary); }
@@ -493,6 +591,40 @@ body.app .embed-close { display:none !important; }
 /* 맨 위로 올라온 TODO(트레이너 리포트)는 이 화면의 본론이라 조금 더 눈에 띄게 둔다.
    지점 전체 리포트에서는 평범한 섹션 하나라 그대로 둔다. */
 .sec-head.lifted + .sec-detail .todo-card { border-color:var(--accent); }
+
+/* ── 트레이너 앱 블랙(MAK 검수 p17) — 관리자 화면은 화이트 그대로 둔다 ──
+   색 기준: 배경 #0C121E · 카드 #182131 · 경계 #2A3649 · 본문 #F3F6FE · 보조 #A8B4CA ·
+   선택/저장 버튼 #2864DF · 강조 글자 #93B9FF. 버튼 바탕(--accent)과 강조 글자(--accent-text)를 나눈다 —
+   #2864DF 글자는 어두운 바탕에서 읽기 어렵다. */
+.theme-toggle { display:none; }
+body.app .theme-toggle {
+    display:inline-flex; align-items:center; gap:5px; flex:none; padding:6px 11px;
+    border:1px solid var(--border); border-radius:8px; background:var(--surface-up);
+    font-size:12px; font-weight:600; color:var(--text-secondary); cursor:pointer;
+}
+body.app.theme-dark {
+    --bg:#0C121E; --surface:#182131; --surface-up:#1F2B40; --border:#2A3649;
+    --text-primary:#F3F6FE; --text-secondary:#A8B4CA; --text-muted:#8C99B0;
+    --accent:#2864DF; --accent-text:#93B9FF;
+    --success:#4ADE80; --error:#F87171; --warning:#FBBF24;
+    color-scheme:dark; background:var(--bg); color:var(--text-primary);
+}
+body.app.theme-dark tbody tr:hover { background:transparent; }
+body.app.theme-dark .main-header { box-shadow:none; }
+body.app.theme-dark .plan-num, body.app.theme-dark .plan-cap b, body.app.theme-dark .plan-link,
+body.app.theme-dark .sched-left, body.app.theme-dark .btn-detail, body.app.theme-dark .cand-reset,
+body.app.theme-dark .chip-day, body.app.theme-dark .sc-val { color:var(--accent-text); }
+body.app.theme-dark .btn-detail.on { color:#fff; }
+body.app.theme-dark .plan-link.muted { color:var(--text-secondary); }
+body.app.theme-dark .plan-tile { background:rgba(147,185,255,.07); }
+body.app.theme-dark .plan-tile.tile-pt { background:rgba(74,222,128,.07); }
+body.app.theme-dark .exp-chip.t-mem, body.app.theme-dark .chk.left { background:rgba(147,185,255,.14); color:#93B9FF; }
+body.app.theme-dark .exp-chip.t-lock { background:rgba(94,234,212,.12); color:#5EEAD4; }
+body.app.theme-dark .exp-chip.t-item { background:rgba(194,204,221,.12); color:#C2CCDD; }
+body.app.theme-dark .tag-addon { border-color:#5EEAD4; color:#5EEAD4; }
+body.app.theme-dark .summary-card, body.app.theme-dark .plan-card,
+body.app.theme-dark .todo-card { box-shadow:none; }
+body.app.theme-dark .sec-head.lifted + .sec-detail .todo-card { border-color:var(--accent-text); }
 
 /* ── 앱 화면(?app=1) ──
    같은 문서를 앱 WebView에서도 쓴다. 관리자용 미리보기 그대로 띄우면 트레이너에게 보여줄
@@ -525,8 +657,25 @@ body.app .seg button { flex:1; padding:8px 0; }
 body.app .ctrl-hint { flex-basis:100%; margin:0; }
 
 /* 섹션을 카드로 — 앱에서는 전체 폭 구분선보다 카드가 자연스럽다. */
-body.app .card-row,
-body.app .chart-grid { padding:12px 14px; gap:10px; }
+body.app .card-row { padding:12px 14px; gap:10px; }
+body.app .plan-grid { padding:12px 14px 0; gap:10px; }
+body.app .plan-trainers { display:none; }
+body.app .plan-card { padding:14px; }
+body.app .plan-num { font-size:34px; }
+/* 명단은 앱에서 화면 전체를 쓴다. 담당자는 늘 자기라 칸을 뺀다(.col-owner). */
+body.app .cand-overlay { padding:0; background:var(--bg); }
+body.app .cand-dialog { max-width:none; min-height:100vh; border-radius:0; box-shadow:none; padding:14px 12px; }
+body.app .cand-tools input[type=search] { flex:1 1 100%; min-width:0; }
+body.app .cand-tools select { flex:1; min-width:0; }
+body.app .cand-count { margin-left:0; flex-basis:100%; }
+body.app .cand-table td { white-space:nowrap; }
+/* 390px: 만료일 칸은 상품 칩에 날짜가 있어 빼고, PT 칸은 이름 아래 줄로 옮긴다. 상품 칩은 줄을 바꿔 쌓는다. */
+body.app .cand-table .c-end, body.app .cand-table .c-pt { display:none; }
+body.app .cand-table td.c-prod { white-space:normal; min-width:96px; }
+body.app .cand-table .pt-inline { display:block; }
+body.app .cand-table .c-chk { display:none; }
+body.app .cand-table .chk-inline { display:block; margin-top:3px; }
+body.app .cand-table td:first-child .tag-addon { display:block; width:max-content; }
 body.app .detail-lead { margin:14px 14px 0; font-size:12px; }
 body.app .sec-head {
     margin:10px 14px 0; padding:12px 14px; background:var(--surface);
@@ -541,19 +690,9 @@ body.app .sec-detail.open {
 body.app .sec-detail .table-wrap,
 body.app .sec-detail .todo-wrap,
 body.app .sec-detail .blocked-wrap { padding-left:12px; padding-right:12px; }
-body.app .sales-list-wrap { padding:4px 12px 0; }
-body.app .sales-list-wrap .table-wrap { padding-left:0; padding-right:0; }
 body.app .sec-btns { flex-direction:column; gap:5px; }
 /* 앱은 트레이너 자기 리포트라 "담당 트레이너"가 늘 자기 이름이다 — 칸을 빼서 폭을 번다. */
-body.app .col-owner,
-body.app .col-when,
-body.app .col-reason { display:none; }
-body.app .when-inline {
-    display:block; margin-top:2px; font-size:11px; color:var(--text-muted); white-space:nowrap;
-}
-/* 세일즈 사유도 칸 대신 이름 아래로 — 390px에서 사유 문구가 길어 표가 가로로 밀렸다.
-   칸(td)은 nowrap이라 이름이 안 끊기는데, 사유는 여러 개가 쌓이므로 이 블록 안에서만
-   줄바꿈을 허용한다(칩 하나하나는 그대로 nowrap). */
+body.app .col-owner { display:none; }
 /* 만료 대상자: 앱에서는 가장 빠른 만료일 칸을 빼고(칩에 날짜가 있다) 상품 칩이 줄을 바꿔 쌓이게 한다. */
 body.app .col-first { display:none; }
 .exp-ago-inline { display:none; }
@@ -561,13 +700,6 @@ body.app .exp-ago-inline { display:block; font-size:11px; color:var(--text-muted
 body.app .exp-bar { padding:4px 12px 8px; }
 body.app .exp-bar .seg { flex:1; }
 body.app .sec-detail td.exp-cell { white-space:normal; }
-body.app .reason-inline { display:block; margin-top:3px; white-space:normal; }
-body.app .reason-inline .sales-reason { margin:2px 4px 0 0; }
-/* 폭이 모자라면 글자를 한 자씩 끊지 말고 표를 가로로 넘긴다(.table-wrap이 스크롤한다). */
-body.app .sales-list-wrap table { min-width:300px; }
-body.app .sales-list-wrap td:first-child,
-body.app .sales-list-wrap .cell-phone,
-body.app .sales-reason { white-space:nowrap; }
 /* A21: 표 칸이 좁으면 이름·'3 개월'·'여유' 칩이 한 글자씩 갈라졌다. 칸 안에서는 줄을
    바꾸지 않고, 모자라는 폭은 .table-wrap 가로 스크롤로 넘긴다(열 순서는 그대로). */
 body.app .sec-detail td,
@@ -584,7 +716,7 @@ body.app .main { padding-bottom:28px; }
 .blocked-item p { margin:4px 0 0; font-size:12px; color:var(--text-secondary); line-height:1.7; }
 
 /* 날짜만 바꾸고 아직 조회하지 않은 상태 — 아래 결과가 이전 기준일임을 보이게. */
-body.stale .card-row, body.stale .chart-grid, body.stale .sec-head,
+body.stale .card-row, body.stale .plan-grid, body.stale .plan-trainers, body.stale .sec-head,
 body.stale .sec-detail { opacity:.45; transition:opacity .15s; }
 body.stale #rangeHint { color:var(--warning, #D97706); font-weight:600; }
 
@@ -620,7 +752,25 @@ if (appMode) {
  * 보여줄 이유가 없는 것들이 같이 나간다 — DB 스키마 이름, 개발 지시서 설명, Batch 0 조사
  * 결과 같은 것들이다. 숨기기만 하고 노드는 남겨 둔다(render()가 계속 그 칸에 값을 쓴다).
  */
+/* 테마 — 앱만 전환한다. 기본은 블랙(MAK 검수 p17), 고른 값은 이 기기에 남긴다. 테마를 바꿔도
+   다시 불러오지 않으므로 기간·날짜·체크·열어 둔 명단이 그대로 남는다. */
+const THEME_KEY = 'lof.report.theme';
+function applyTheme(t) {
+    document.body.classList.toggle('theme-dark', t === 'dark');
+    const b = document.getElementById('themeToggle');
+    if (b) b.textContent = t === 'dark' ? '☀ 화이트' : '☾ 블랙';
+}
+function toggleTheme() {
+    const next = document.body.classList.contains('theme-dark') ? 'light' : 'dark';
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* 저장 불가 환경은 이번 화면만 */ }
+    applyTheme(next);
+}
+
 function setupAppView() {
+    let saved = null;
+    try { saved = localStorage.getItem(THEME_KEY); } catch (e) { /* 무시 */ }
+    applyTheme(saved === 'light' ? 'light' : 'dark');
+
     // 스키마·덤프 경고 대신 한 줄짜리 안내만 남긴다.
     const src = document.getElementById('srcBox');
     if (src) {
@@ -690,6 +840,7 @@ function scopeToTrainer(x) {
     y.trainers    = me ? [me] : [];
     y.expiring    = (x.expiring || []).filter(mine);
     y.expiredPast = (x.expiredPast || []).filter(mine);
+    y.rosterNext  = (x.rosterNext || []).filter(mine);
     y.ptEstimates = (x.ptEstimates || []).filter(mine);
     y.lessons     = (x.lessons || []).filter(mine);
     y.todos       = (x.todos || []).filter(mine);
@@ -747,168 +898,6 @@ function toggleDetail(btn) {
     btn.textContent = open ? '접기' : btn.dataset.label;
     // 화면낭독기용 — 어떤 영역을 여닫는 버튼인지와 펼침 상태(MAK 검수 05).
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    // 접혀 있는 동안 캔버스 크기가 0이라 차트가 찌그러지는 것을 막는다.
-    if (open) Object.values(charts).forEach(c => c && c.resize());
-}
-
-// ── 차트 ──
-const charts = { assign: null, trainer: null, expiry: null, type: null };
-const PALETTE = ['#3B82F6', '#10B981', '#F59E0B', '#A78BFA', '#EF4444', '#60A5FA', '#9CA3AF'];
-
-/** 차트 값을 마우스 없이도 읽을 수 있게 캔버스에 글로 붙인다(MAK 검수 05). */
-function labelChart(canvasId, labels, values) {
-    const c = document.getElementById(canvasId);
-    c.setAttribute('role', 'img');
-    c.setAttribute('aria-label', labels.map((l, i) => `${l} ${values[i]}`).join(', '));
-}
-
-function drawDonut(key, canvasId, labels, values, colors) {
-    labelChart(canvasId, labels, values);
-    const ctx = document.getElementById(canvasId).getContext('2d');
-    if (charts[key]) charts[key].destroy();
-    charts[key] = new Chart(ctx, {
-        type: 'doughnut',
-        data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 0 }] },
-        options: {
-            responsive: true, maintainAspectRatio: false, cutout: '68%',
-            plugins: { legend: { display: false } }
-        }
-    });
-}
-
-function drawBar(key, canvasId, labels, values, color, horizontal) {
-    labelChart(canvasId, labels, values);
-    const ctx = document.getElementById(canvasId).getContext('2d');
-    if (charts[key]) charts[key].destroy();
-    charts[key] = new Chart(ctx, {
-        type: 'bar',
-        data: { labels, datasets: [{ data: values, backgroundColor: color, borderRadius: 5,
-                                     maxBarThickness: 26 }] },
-        options: {
-            responsive: true, maintainAspectRatio: false,
-            indexAxis: horizontal ? 'y' : 'x',
-            plugins: { legend: { display: false } },
-            scales: {
-                x: { ticks: { color: '#9CA3AF', font: { size: 11 }, precision: 0 },
-                     grid: { color: '#F3F4F6' }, beginAtZero: true },
-                y: { ticks: { color: '#9CA3AF', font: { size: 11 }, precision: 0 },
-                     grid: { color: '#F3F4F6' }, beginAtZero: true }
-            }
-        }
-    });
-}
-
-function renderCharts(x) {
-    if (trainerScope) { renderTrainerCharts(x); return; }
-    document.getElementById('chartTitle1').innerHTML =
-        '담당 배정 현황 <span class="chart-sub">승인 회원 기준</span>';
-    document.getElementById('chartTitle2').innerHTML =
-        '트레이너별 담당 회원 <span class="chart-sub">회원 배정 기준</span>';
-    document.getElementById('assignCap').textContent = '배정률';
-    renderGymCharts(x);
-    renderExpiryCharts(x);
-}
-
-/**
- * 트레이너 리포트의 첫 두 장. 지점 전체의 "배정률"과 "트레이너별 비교"는 한 사람짜리
- * 리포트에서 의미가 없어, 담당 회원 구성과 본인 지표 네 개로 바꿔 그린다.
- */
-function renderTrainerCharts(x) {
-    const s  = x.summary || {};
-    const assigned = s.approvedMembers ?? 0;
-    const ptHold   = s.ptHolders ?? 0;
-    const noPt     = Math.max(assigned - ptHold, 0);
-
-    document.getElementById('chartTitle1').innerHTML =
-        '담당 회원 구성 <span class="chart-sub">PT 잔여 보유 여부</span>';
-    drawDonut('assign', 'assignDonut', ['PT 잔여 보유', 'PT 없음'], [ptHold, noPt],
-              ['#10B981', '#E5E7EB']);
-    document.getElementById('assignPct').textContent = assigned;
-    document.getElementById('assignCap').textContent = '담당 회원';
-    document.getElementById('assignFoot').innerHTML = assigned
-        ? `PT 잔여 보유 <b>${ptHold}명</b> · PT 없음 <b>${noPt}명</b>`
-        : '담당으로 지정된 회원이 없습니다.';
-
-    document.getElementById('chartTitle2').innerHTML =
-        (appMode ? '내 지표 ' : '이 트레이너의 지표 ')
-        + '<span class="chart-sub">집계 구간 기준</span>';
-    drawBar('trainer', 'trainerBar',
-            ['담당 회원', '만료 대상', 'PT 보유', '대면 예정'],
-            [assigned, s.expiringMembers ?? 0, ptHold, s.scheduledToday ?? 0],
-            '#3B82F6', false);
-    const row = x.trainerRow;
-    // 두 경로의 차이는 관리자가 데이터 정합성을 볼 때 쓰는 정보다 — 앱에서는 숫자만 보여준다.
-    document.getElementById('trainerFoot').innerHTML = row
-        ? (appMode
-            ? `담당 회원 ${row.assignedByTm ?? 0}명`
-            : `담당 지정 두 경로 — 회원 배정 기준 ${row.assignedByTm ?? 0}명 ·
-               회원 프로필 기준 ${row.assignedByProfile ?? 0}명`)
-        : '이 트레이너를 지점 안에서 찾지 못했습니다.';
-
-    renderExpiryCharts(x);
-}
-
-function renderGymCharts(x) {
-    const s  = x.summary || {};
-    const un = (x.unassigned || []).length;
-    const total = s.approvedMembers ?? 0;
-    const assigned = Math.max(total - un, 0);
-
-    // ① 담당 배정 현황
-    drawDonut('assign', 'assignDonut', ['배정됨', '미배정'], [assigned, un], ['#3B82F6', '#E5E7EB']);
-    document.getElementById('assignPct').textContent =
-        total ? Math.round(assigned / total * 100) + '%' : '-';
-    document.getElementById('assignFoot').innerHTML =
-        `배정 <b>${assigned}명</b> · 미배정 <b style="color:var(--error)">${un}명</b> / 승인 회원 ${total}명`;
-
-    // ② 트레이너별 담당 회원 (많은 순 상위 8명)
-    const tr = (x.trainers || []).slice().sort((a, b) => (b.assignedByTm ?? 0) - (a.assignedByTm ?? 0));
-    const top = tr.slice(0, 8);
-    if (top.length) {
-        drawBar('trainer', 'trainerBar', top.map(t => t.trainerName), top.map(t => t.assignedByTm ?? 0),
-                '#3B82F6', true);
-        document.getElementById('trainerFoot').innerHTML =
-            `트레이너 <b>${tr.length}명</b>` + (tr.length > 8 ? ' (상위 8명 표시)' : '');
-    } else {
-        if (charts.trainer) { charts.trainer.destroy(); charts.trainer = null; }
-        document.getElementById('trainerFoot').textContent = '이 지점에 트레이너가 없습니다.';
-    }
-
-}
-
-function renderExpiryCharts(x) {
-    // ③ 만료까지 남은 기간 — daysFromRangeStart를 구간별로 묶는다
-    const ex = x.expiring || [];
-    const buckets = [
-        { label: '7일 이내',  lo: 0,  hi: 7 },
-        { label: '8~14일',   lo: 8,  hi: 14 },
-        { label: '15~21일',  lo: 15, hi: 21 },
-        { label: '22일 이상', lo: 22, hi: Infinity }
-    ];
-    const counts = buckets.map(b =>
-        ex.filter(r => { const d = r.daysFromRangeStart ?? 0; return d >= b.lo && d <= b.hi; }).length);
-    drawBar('expiry', 'expiryBar', buckets.map(b => b.label), counts, '#F59E0B', false);
-    document.getElementById('expiryFoot').innerHTML = ex.length
-        ? `집계 구간 내 만료 <b>${ex.length}건</b> · 가장 임박 D-${Math.min(...ex.map(r => r.daysFromRangeStart ?? 0))}`
-        : '이 구간에 남은 만료가 없습니다.';
-
-    // ④ 만료 대상 상품 구성
-    const byType = {};
-    ex.forEach(r => { const k = productLabel(r.productType); byType[k] = (byType[k] || 0) + 1; });
-    const tKeys = Object.keys(byType);
-    if (tKeys.length) {
-        drawDonut('type', 'typeDonut', tKeys, tKeys.map(k => byType[k]), PALETTE);
-        document.getElementById('typeTotal').textContent = ex.length;
-        document.getElementById('typeFoot').innerHTML =
-            tKeys.map((k, i) =>
-                `<span style="display:inline-flex;align-items:center;gap:5px;margin-right:12px">
-                   <i style="width:9px;height:9px;border-radius:2px;background:${PALETTE[i % PALETTE.length]};display:inline-block"></i>
-                   ${k} ${byType[k]}건</span>`).join('');
-    } else {
-        if (charts.type) { charts.type.destroy(); charts.type = null; }
-        document.getElementById('typeTotal').textContent = '0';
-        document.getElementById('typeFoot').textContent = '표시할 만료 대상이 없습니다.';
-    }
 }
 
 // URL로 조건을 그대로 공유할 수 있게 한다: /report-preview?baseDate=2027-01-15&range=monthly
@@ -925,6 +914,18 @@ function renderExpiryCharts(x) {
         document.getElementById('baseDate').value = b;
     }
 })();
+
+/** 'YYYY-MM-DD'에 n일을 더한다 — UTC 자정으로 계산해 시간대·월말·연말에 흔들리지 않는다. */
+function addDays(ymd, n) {
+    const [y, m, dd] = ymd.split('-').map(Number);
+    return new Date(Date.UTC(y, m - 1, dd + n)).toISOString().slice(0, 10);
+}
+document.querySelectorAll('#daySeg button').forEach(b => {
+    b.onclick = () => {
+        document.getElementById('baseDate').value = addDays(todayKst(), Number(b.dataset.day));
+        load();
+    };
+});
 
 document.querySelectorAll('#rangeSeg button').forEach(b => {
     b.onclick = () => {
@@ -1077,9 +1078,20 @@ function todoItemHtml(card, i) {
     return `<div class="todo-item${i.done ? ' done' : ''}">
                 ${box}
                 <div class="t-main"><span class="t-title">${esc(i.title)}</span>
-                     <div class="t-detail">${esc(i.detail)}</div></div>
+                     <div class="t-detail">${todoDetail(card, i)}</div></div>
                 <div>${chip}</div>
             </div>`;
+}
+
+/** TODO 인원수를 누르면 같은 조건의 명단을 연다(MAK 검수 p18). 체크는 업무 유형 완료 표시일 뿐
+    회원별 상담·결제를 완료로 바꾸지 않는다. 대면 수업은 일정 건수라 상담 후보 명단과 수가 달라 링크하지 않는다. */
+const TODO_LIST_KIND = { 'auto:expiring': 'exp', 'auto:pt-soon': 'pt' };
+function todoDetail(card, i) {
+    const kind = TODO_LIST_KIND[i.itemKey];
+    if (!kind) return esc(i.detail);
+    const trainer = (trainerScope || appMode || !card.trainerId) ? '' : String(card.trainerId);
+    const opts = JSON.stringify(trainer ? { kind, trainer } : { kind }).replace(/"/g, '&quot;');
+    return `<button type="button" class="plan-link" onclick="openCand(${opts})">${esc(i.detail)} 명단 ›</button>`;
 }
 
 async function saveTodoCheck(cb) {
@@ -1176,50 +1188,70 @@ function renderExpiring(x) {
     if (x) expLast = x;
     x = expLast;
     if (!x) return;
-    const up = groupExpiring(x.expiring || []);
-    const past = groupExpiring(x.expiredPast || []);
-    up.sort((a, b) => a.items[0].endDate.localeCompare(b.items[0].endDate)
-                   || String(a.memberName || '').localeCompare(String(b.memberName || ''), 'ko'));
+    const all = x.expiring || [];
+    // 주간·월간은 구간이 선택일보다 앞에서 시작한다(결정 1·2) — 선택일 기준으로 남은/지난을 가른다.
+    const upRows   = all.filter(r => (r.daysFromBase ?? 0) >= 0);
+    const pastRows = all.filter(r => (r.daysFromBase ?? 0) < 0).concat(x.expiredPast || []);
+    const up = groupExpiring(upRows);
+    const past = groupExpiring(pastRows);
+    const byName = (a, b) => String(a.memberName || '').localeCompare(String(b.memberName || ''), 'ko');
+    up.sort((a, b) => a.items[0].endDate.localeCompare(b.items[0].endDate) || byName(a, b));
     // 지난 만료는 가장 최근에 끝난 회원부터 — 오래 지날수록 연락 효과가 떨어진다.
     const lastEnd = m => m.items[m.items.length - 1].endDate;
-    past.sort((a, b) => lastEnd(b).localeCompare(lastEnd(a))
-                     || String(a.memberName || '').localeCompare(String(b.memberName || ''), 'ko'));
+    past.sort((a, b) => lastEnd(b).localeCompare(lastEnd(a)) || byName(a, b));
+    // 월초 명부 대조: 다음 달 1~15일 만료 중 이번 달 대상에 없는 회원만(추가분).
+    const inRange = new Set(all.map(r => r.memberId));
+    const roster = groupExpiring((x.rosterNext || []).filter(r => !inRange.has(r.memberId)));
+    roster.sort((a, b) => a.items[0].endDate.localeCompare(b.items[0].endDate) || byName(a, b));
+    const hasRoster = !!x.rosterStart;
+    if (!hasRoster && expView === 'roster') expView = 'upcoming';
 
-    const ex = x.expiring || [];
+    const rangeMembers = new Set(all.map(r => r.memberId)).size;
     document.getElementById('expiringCount').textContent =
-        ex.length === 0 ? '' : `— 회원 ${up.length}명 · 상품 ${ex.length}건`;
+        all.length === 0 ? '' : `— 회원 ${rangeMembers}명 · 상품 ${all.length}건`;
     document.getElementById('expUpN').textContent = `${up.length}명`;
     document.getElementById('expPastN').textContent = `${past.length}명`;
+    document.getElementById('expRosterN').textContent = `${roster.length}명`;
+    document.getElementById('expRosterBtn').hidden = !hasRoster;
     document.querySelectorAll('#expSeg button').forEach(b => {
         const on = b.dataset.exp === expView;
         b.classList.toggle('on', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
 
-    const isPast = expView === 'past';
+    const isPast = expView === 'past', isRoster = expView === 'roster';
     const noPastRange = !x.pastStart || !x.pastEnd || x.pastEnd < x.pastStart;
-    document.getElementById('expHint').textContent = isPast
-        ? (noPastRange ? '선택일이 1일이라 이번 달에 지난 만료가 없습니다.'
-                       : `${x.pastStart.slice(5)} ~ ${x.pastEnd.slice(5)}에 끝난 상품 · 이미 재등록한 회원 제외 · 상담 후보 숫자에는 넣지 않습니다.`)
-        : '';
+    let hint = '';
+    if (isPast) {
+        hint = noPastRange ? '선택일이 1일이라 이번 달에 지난 만료가 없습니다.'
+             : `${x.pastStart.slice(5)} ~ ${x.pastEnd.slice(5)}에 끝난 상품 · 이미 재등록한 회원 제외`
+               + (x.rangeType === 'monthly' ? '' : ' · 상담 후보 숫자에는 넣지 않습니다.');
+    } else if (isRoster) {
+        hint = `월초 회원권 명부 대조 · 이번 달 ${rangeMembers}명 + ${x.rosterStart.slice(5)} ~ ${x.rosterEnd.slice(5)} 추가 ${roster.length}명`
+             + ` = ${rangeMembers + roster.length}명 · 상담 후보 숫자에는 넣지 않습니다.`;
+    }
+    document.getElementById('expHint').textContent = hint;
     document.getElementById('expDateHead').textContent = isPast ? '가장 최근 만료일' : '가장 빠른 만료일';
 
-    const rows = isPast ? past : up;
+    const typeCls = c => c === 'LOCKER' ? 't-lock' : c === 'ITEM' ? 't-item' : 't-mem';
+    const isAddonOnly = m => m.items.every(i => i.code === 'LOCKER' || i.code === 'ITEM');
+    const rows = isPast ? past : isRoster ? roster : up;
     const eb = document.getElementById('expiringTbody');
     eb.innerHTML = rows.length === 0
-        ? empty(5, isPast ? '이번 달에 지난 만료 회원이 없습니다.' : '이 구간에 만료 대상이 없습니다.')
+        ? empty(5, isPast ? '이번 달에 지난 만료 회원이 없습니다.'
+                 : isRoster ? '다음 달 1~15일에 추가로 만료되는 회원이 없습니다.'
+                 : '이 구간에 남은 만료 대상이 없습니다.')
         : rows.slice(0, 200).map(m => {
-            const dateCell = isPast
-                ? `${lastEnd(m)}<span class="exp-ago">${dayDiff(lastEnd(m), x.baseDate)}일 지남</span>`
-                : m.items[0].endDate;
-            const chipCls = isPast ? 'chip-past' : 'chip-day';
+            const ago = isPast ? dayDiff(lastEnd(m), x.baseDate) : 0;
+            const dateCell = isPast ? `${lastEnd(m)}<span class="exp-ago">${ago}일 지남</span>` : m.items[0].endDate;
             // 앱은 만료일 칸을 숨기므로 경과 일수를 이름 아래에도 둔다(관리자 화면에서는 숨김).
-            const agoInline = isPast ? `<span class="exp-ago-inline">${dayDiff(lastEnd(m), x.baseDate)}일 지남</span>` : '';
+            const agoInline = isPast ? `<span class="exp-ago-inline">${ago}일 지남</span>` : '';
+            const addon = isAddonOnly(m) ? '<span class="tag-addon">부가상품만</span>' : '';
             return `<tr>
-                <td>${nm(m.memberName)}${agoInline}</td>
+                <td>${nm(m.memberName)}${addon}${agoInline}</td>
                 <td>${phoneCell(m.memberPhone)}</td>
                 <td class="exp-cell"><span class="exp-items">${m.items.map(i =>
-                        `<span class="${chipCls}">${esc(i.label)} ${esc(i.endDate.slice(5))}</span>`).join('')}</span></td>
+                        `<span class="exp-chip ${isPast ? 'past' : typeCls(i.code)}">${esc(i.label)} ${esc(i.endDate.slice(5))}</span>`).join('')}</span></td>
                 <td class="col-first">${dateCell}</td>
                 <td class="col-owner">${m.trainerId ? esc(m.trainerName) : '<span class="chip-na">미배정</span>'}</td>
             </tr>`;
@@ -1232,88 +1264,338 @@ document.getElementById('expSeg').addEventListener('click', e => {
     renderExpiring();
 });
 
-function renderSalesList(x) {
-    // 기준일 스케줄 — 대면/연락을 가르는 기준이다.
+/* ── 상담 후보(MAK 검수 p1·p4·p9·p16) ──
+   회원권 만료(집계 구간 안, 지난 만료 포함)와 PT 소진 임박을 회원 한 명 = 한 줄로 합친다.
+   두 사유에 모두 걸린 회원도 한 번만 세고 사유는 모두 남긴다. 응답을 화면에서 합치므로
+   추가 쿼리가 없고, 트레이너 스코프(scopeToTrainer)가 걸린 뒤라 앱에서도 자기 담당만 나온다. */
+const CAND_PAGE = 10;
+const CAND_DEFAULT = { kind: 'all', date: '', trainer: '', q: '', sort: 'urgent', page: 1 };
+let candAll = [];
+let candCtx = null;
+let candState = Object.assign({}, CAND_DEFAULT);
+
+/** PT 소진까지 남은 기간을 일수로 — 1개월 30일, 1주 7일로 환산해 반올림(MAK 검수 p16). */
+function ptDays(p) {
+    if (p.periodsLeft == null) return null;
+    return Math.round(p.periodsLeft * (p.unit === '주' ? 7 : 30));
+}
+
+function buildCandidates(x) {
     const lessonsOf = new Map();
     (x.lessons || []).forEach(l => {
         if (!l.memberId) return;
         if (!lessonsOf.has(l.memberId)) lessonsOf.set(l.memberId, []);
         lessonsOf.get(l.memberId).push(l);
     });
-
-    const byMember = new Map();
+    const by = new Map();
     const pick = r => {
-        const id = r.memberId;
-        if (!byMember.has(id)) {
-            byMember.set(id, {
-                memberId: id, memberName: r.memberName, memberPhone: r.memberPhone,
-                trainerId: r.trainerId, trainerName: r.trainerName, reasons: []
-            });
+        if (!by.has(r.memberId)) {
+            by.set(r.memberId, { memberId: r.memberId, memberName: r.memberName, memberPhone: r.memberPhone,
+                                 trainerId: r.trainerId, trainerName: r.trainerName, items: [], pt: null });
         }
-        const m = byMember.get(id);
-        // 만료 행에만 있고 PT 행에만 있는 값이 서로 다를 수 있어, 비어 있는 쪽만 채운다.
+        const m = by.get(r.memberId);
         if (!m.memberName)  m.memberName  = r.memberName;
         if (!m.memberPhone) m.memberPhone = r.memberPhone;
         if (!m.trainerId)   { m.trainerId = r.trainerId; m.trainerName = r.trainerName; }
         return m;
     };
-
-    (x.expiring || []).forEach(r => {
-        const t = productLabel(r.productType);
-        pick(r).reasons.push({ kind: 'exp', text: `${t} 만료 ${d(r.endDate)}` });
-    });
+    (x.expiring || []).forEach(r => pick(r).items.push({
+        code: r.productType, label: productLabel(r.productType), endDate: d(r.endDate), days: r.daysFromBase ?? 0 }));
     (x.ptEstimates || []).filter(p => p.depletingSoon).forEach(p => {
-        const left = p.periodsLeft != null ? ` · ${p.periodsLeft}${p.unit} 뒤 소진 예상` : '';
-        pick(p).reasons.push({ kind: 'pt', text: `PT 잔여 ${p.remaining}회${left}` });
+        pick(p).pt = { remaining: p.remaining, periodsLeft: p.periodsLeft, unit: p.unit, days: ptDays(p) };
     });
-
-    const rows = [...byMember.values()];
-    const face = [], call = [];
-    rows.forEach(m => (lessonsOf.has(m.memberId) ? face : call).push(m));
-    face.sort((a, b) => (lessonsOf.get(a.memberId)[0].startTime || '')
-                        .localeCompare(lessonsOf.get(b.memberId)[0].startTime || ''));
-    call.sort((a, b) => String(a.memberName || '').localeCompare(String(b.memberName || ''), 'ko'));
-
-    const rowHtml = m => {
-        const ls = lessonsOf.get(m.memberId) || [];
-        const slots = ls.map(l => `${esc(String(l.startTime).slice(0,5))} `
-                                + (l.lessonType === 'ONE_POINT' ? '원포인트' : 'PT'));
-        const when = slots.length === 0 ? '<span class="na">없음</span>' : slots.join('<br>');
-        // 앱(좁은 화면)에서는 "금일 일정" 칸을 빼고 이름 아래에 붙인다 — 칸을 하나 줄여야
-        // 이름이 한 글자씩 끊기지 않는다.
-        const inlineWhen = slots.length === 0 ? ''
-            : `<div class="when-inline">${slots.join(' · ')}</div>`;
-        // 사유도 같은 이유로 앱에서는 이름 아래로 내린다(칸은 숨긴다). 같은 칩을 두 군데
-        // 쓰므로 한 번만 만든다 — 한쪽만 고쳐 두 표기가 어긋나는 일이 없게.
-        const chips = m.reasons.map(r =>
-            `<span class="sales-reason ${r.kind === 'pt' ? 'pt' : ''}">${esc(r.text)}</span>`).join('');
-        return `<tr>
-            <td>${nm(m.memberName)}<div class="reason-inline">${chips}</div>${inlineWhen}</td>
-            <td>${phoneCell(m.memberPhone)}</td>
-            <td class="col-reason">${chips}</td>
-            <td class="col-owner">${m.trainerId ? nm(m.trainerName) : '<span class="chip-na">미배정</span>'}</td>
-            <td class="col-when">${when}</td>
-        </tr>`;
-    };
-
-    document.getElementById('salesFaceCount').textContent = `${face.length}명`;
-    document.getElementById('salesCallCount').textContent = `${call.length}명`;
-    document.getElementById('salesFaceTbody').innerHTML = face.length === 0
-        ? empty(5, '기준일에 만날 예정인 대상 회원이 없습니다.')
-        : face.map(rowHtml).join('');
-    document.getElementById('salesCallTbody').innerHTML = call.length === 0
-        ? empty(5, '연락 세일즈 대상이 없습니다.')
-        : call.slice(0, 300).map(rowHtml).join('');
-
-    const ptSoon = (x.ptEstimates || []).filter(p => p.depletingSoon).length;
-    const overflow = call.length > 300 ? ` (연락 대상은 300명까지만 표시 — 총 ${call.length}명)` : '';
-    const expMembers = new Set((x.expiring || []).map(r => r.memberId)).size;
-    document.getElementById('salesNote').innerHTML =
-        `대상 <b>${rows.length}명</b> — 회원권 만료 ${expMembers}명, PT 소진 임박 ${ptSoon}명`
-        + ` (두 사유에 모두 걸린 회원은 한 줄로 합쳤습니다)${overflow}.`
-        + ` 대면 여부는 기준일 스케줄 기준입니다.`
-        + ` 지시서의 "OT 상시 대상"은 리포트가 OT 수업 기록을 읽지 않아 빠져 있습니다.`;
+    const known = new Set((x.trainers || []).map(t => String(t.trainerId)));
+    const out = [...by.values()];
+    out.forEach(m => {
+        m.items.sort((a, b) => a.endDate.localeCompare(b.endDate) || expRank(a.code) - expRank(b.code));
+        const up = m.items.filter(i => i.days >= 0);
+        const past = m.items.filter(i => i.days < 0);
+        m.hasExp   = m.items.length > 0;
+        m.upcoming = up.length > 0;
+        // 남은 만료가 하나라도 있으면 '남은'으로, 전부 지났으면 '지난'으로 — 둘의 합이 만료 인원이 된다.
+        m.past     = m.hasExp && !m.upcoming;
+        m.nextDays = up.length ? Math.min(...up.map(i => i.days)) : null;
+        m.nextDate = up.length ? up.find(i => i.days === m.nextDays).endDate : null;
+        m.agoDays  = past.length ? -Math.max(...past.map(i => i.days)) : null;   // 가장 최근 지난 만료
+        m.agoDate  = past.length ? past[past.length - 1].endDate : null;
+        m.addonOnly = m.hasExp && m.items.every(i => i.code === 'LOCKER' || i.code === 'ITEM');
+        m.lessons  = lessonsOf.get(m.memberId) || [];
+        // 담당자가 없으면 미배정, 있는데 지점 트레이너 목록에 없으면 대조 필요(MAK 검수 p4 — 미배정과 구별).
+        m.owner = !m.trainerId ? '__none' : known.has(String(m.trainerId)) ? String(m.trainerId) : '__check';
+        const keys = [];
+        if (m.nextDays != null) keys.push(m.nextDays);
+        if (m.pt && m.pt.days != null) keys.push(m.pt.days);
+        m.urgency = keys.length ? Math.min(...keys) : (m.pt ? 50000 : 100000 + (m.agoDays ?? 0));
+    });
+    return out;
 }
+
+function rangeTitle(x) {
+    const md = s => `${Number(s.slice(5, 7))}.${Number(s.slice(8, 10))}`;
+    if (x.rangeType === 'monthly') return `${Number(x.baseDate.slice(5, 7))}월`;
+    if (x.rangeType === 'weekly')  return `${md(x.rangeStart)}~${md(x.rangeEnd)}`;
+    return dayLabel(x.baseDate);
+}
+
+function renderPlan(x) {
+    candCtx = x;
+    candAll = buildCandidates(x);
+    const exp = candAll.filter(m => m.hasExp), pt = candAll.filter(m => m.pt);
+    const s = x.summary || {};
+
+    document.getElementById('planCap').textContent = `${rangeTitle(x)} 상담 후보`;
+    document.getElementById('planTotal').textContent = candAll.length;
+    document.getElementById('planExpN').textContent = exp.length;
+    const byType = { '이용권': 0, '락커': 0, '운동복': 0 };
+    exp.forEach(m => m.items.forEach(i => {
+        const k = i.code === 'LOCKER' ? '락커' : i.code === 'ITEM' ? '운동복' : '이용권';
+        byType[k]++;
+    }));
+    document.getElementById('planExpItems').textContent =
+        exp.length ? Object.entries(byType).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ') + '건' : '대상 없음';
+    document.getElementById('planPtN').textContent = pt.length;
+    document.getElementById('planPtNote').textContent = `PT 잔여 보유 ${s.ptHolders ?? 0}명 중`;
+
+    // 대면/별도 연락 — 같은 후보를 두 목록에 넣지 않는다(MAK 검수 p9).
+    const face = candAll.filter(m => m.lessons.length).length;
+    const day = dayLabel(x.baseDate);
+    document.getElementById('planFace').innerHTML =
+        `<button type="button" class="plan-link" onclick="openCand({kind:'face'})">${esc(day)} 대면 ${face}명</button>`
+        + `<span class="na">·</span>`
+        + `<button type="button" class="plan-link" onclick="openCand({kind:'call'})">별도 연락 ${candAll.length - face}명</button>`;
+
+    renderSchedule(x);
+    renderPlanTrainers(x);
+    if (!document.getElementById('candOverlay').hidden) renderCand();
+}
+
+/** 남은 만료 일정 — 선택일 이후 만료일별 인원과 상품 수(MAK 검수 p1·p3). */
+function renderSchedule(x) {
+    const byDate = new Map();
+    candAll.forEach(m => m.items.filter(i => i.days >= 0).forEach(i => {
+        if (!byDate.has(i.endDate)) byDate.set(i.endDate, { days: i.days, members: new Set(), mem: 0, lock: 0, item: 0 });
+        const g = byDate.get(i.endDate);
+        g.members.add(m.memberId);
+        if (i.code === 'LOCKER') g.lock++; else if (i.code === 'ITEM') g.item++; else g.mem++;
+    }));
+    const dates = [...byDate.keys()].sort();
+    const upMembers = candAll.filter(m => m.upcoming).length;
+    document.getElementById('schedN').textContent = `${upMembers}명`;
+    const shown = dates.slice(0, 6);
+    const max = Math.max(1, ...shown.map(k => { const g = byDate.get(k); return g.mem + g.lock + g.item; }));
+    const seg = (n, cls) => n ? `<span class="${cls}" style="flex:${n}">${n}</span>` : '';
+    document.getElementById('schedRows').innerHTML = shown.length === 0
+        ? '<div class="sched-empty">선택일 이후 이 구간에 남은 만료가 없습니다.</div>'
+        : shown.map(k => {
+            const g = byDate.get(k), n = g.mem + g.lock + g.item;
+            const left = g.days === 0 ? '당일' : `${g.days}일 남음`;
+            return `<button type="button" class="sched-row" onclick="openCand({kind:'date',date:'${k}'})"
+                        aria-label="${k} 만료 ${g.members.size}명 상품 ${n}건 명단 보기">
+                <span class="sched-left">${left}</span>
+                <span class="sched-date">${k.slice(5).replace('-', '.')}</span>
+                <span class="sched-bar" style="width:${Math.max(n / max * 100, 18)}%">${seg(g.mem, 't-mem')}${seg(g.lock, 't-lock')}${seg(g.item, 't-item')}</span>
+                <span class="sched-sum">${g.members.size}명 · ${n}건</span>
+            </button>`;
+        }).join('')
+        + (dates.length > shown.length
+            ? `<div class="sched-empty">외 ${dates.length - shown.length}일 — 명단에서 확인</div>` : '');
+
+    const past = candAll.filter(m => m.past).length;
+    const rosterN = x.rosterStart
+        ? groupExpiring((x.rosterNext || []).filter(r => !candAll.some(m => m.memberId === r.memberId && m.hasExp))).length
+        : null;
+    document.getElementById('schedFoot').innerHTML =
+        (past ? `<button type="button" class="plan-link muted" onclick="openCand({kind:'past'})">지난 만료 ${past}명</button>`
+              : '<span>지난 만료 없음</span>')
+        + (rosterN != null
+            ? `<button type="button" class="plan-link muted" onclick="showRoster()">${x.rosterStart.slice(5).replace('-', '.')}~${x.rosterEnd.slice(5).replace('-', '.')} 추가 ${rosterN}명</button>`
+            : '');
+}
+
+/** 월초 명부 대조는 상담 후보가 아니라 만료 대상자 섹션의 별도 보기다 — 그쪽을 펼쳐 보여 준다. */
+function showRoster() {
+    expView = 'roster';
+    renderExpiring();
+    const btn = document.querySelector('[data-target="d-expiring"]');
+    if (btn && !document.getElementById('d-expiring').classList.contains('open')) toggleDetail(btn);
+    document.getElementById('d-expiring').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/** 담당자별 상담 후보 — 막대 길이는 담당 회원 수가 아니라 상담 후보 수(MAK 검수 p3·p4). */
+function renderPlanTrainers(x) {
+    const rows = (x.trainers || []).map(t => ({
+        key: String(t.trainerId), name: t.trainerName, assigned: t.assignedByTm ?? 0 }));
+    const extra = [{ key: '__check', name: '대조 필요', assigned: null }, { key: '__none', name: '미배정', assigned: null }];
+    const stat = key => {
+        const mine = candAll.filter(m => m.owner === key);
+        return { exp: mine.filter(m => m.hasExp).length, pt: mine.filter(m => m.pt).length, total: mine.length };
+    };
+    const all = rows.map(r => Object.assign(r, stat(r.key)))
+        .concat(extra.map(r => Object.assign(r, stat(r.key))).filter(r => r.total > 0));
+    const max = Math.max(1, ...all.map(r => r.total));
+    const sum = k => all.reduce((a, r) => a + (r[k] ?? 0), 0);
+    const tb = document.getElementById('planTrainerTbody');
+    tb.innerHTML = all.length === 0 ? empty(6, '이 지점에 트레이너가 없습니다.')
+        : all.map(r => `<tr class="${r.key.startsWith('__') ? 'row-check' : ''}">
+            <td>${nm(r.name)}</td>
+            <td class="num">${r.assigned == null ? '—' : r.assigned}</td>
+            <td class="num">${r.exp}</td>
+            <td class="num">${r.pt}</td>
+            <td><div class="cand-bar"><i><b style="width:${r.total / max * 100}%"></b></i><span>${r.total}명</span></div></td>
+            <td class="num"><button type="button" class="plan-link" onclick="openCand({trainer:'${esc(r.key)}'})">보기 ›</button></td>
+        </tr>`).join('')
+        + `<tr class="row-sum"><td><b>합계</b></td><td class="num"><b>${sum('assigned')}</b></td>
+              <td class="num"><b>${sum('exp')}</b></td><td class="num"><b>${sum('pt')}</b></td>
+              <td><div class="cand-bar"><i></i><span>${candAll.length}명</span></div></td><td></td></tr>`;
+    document.getElementById('planTrainerFoot').innerHTML =
+        `<span>담당 회원은 회원 배정 기준 합계입니다. 담당자가 지점 트레이너 목록에 없는 회원은 '대조 필요'로, 담당자가 없는 회원은 '미배정'으로 따로 셉니다.</span>`;
+}
+
+// ── 명단 팝업 ──
+function openCand(opts) {
+    // 숫자를 눌러 열면 그 조건만으로 연다(수가 명단과 일치해야 한다). '명단 보기'는 직전 조건을 유지한다.
+    if (opts && Object.keys(opts).length) candState = Object.assign({}, CAND_DEFAULT, opts);
+    document.getElementById('candOverlay').hidden = false;
+    document.body.style.overflow = 'hidden';
+    renderCand();
+}
+function closeCand() {
+    document.getElementById('candOverlay').hidden = true;
+    document.body.style.overflow = '';
+}
+function resetCand() { candState = Object.assign({}, CAND_DEFAULT); renderCand(); }
+function pageCand(step) { candState.page += step; renderCand(); }
+
+const CAND_KINDS = {
+    all:      { label: '전체',        test: () => true },
+    exp:      { label: '만료',        test: m => m.hasExp },
+    pt:       { label: 'PT 임박',     test: m => !!m.pt },
+    past:     { label: '지난 만료',   test: m => m.past },
+    upcoming: { label: '남은 만료',   test: m => m.upcoming },
+    face:     { label: '대면 예정',   test: m => m.lessons.length > 0 },
+    call:     { label: '별도 연락',   test: m => m.lessons.length === 0 }
+};
+
+function candSorted(list) {
+    const byId = (a, b) => String(a.memberId).localeCompare(String(b.memberId));
+    const byName = (a, b) => String(a.memberName || '').localeCompare(String(b.memberName || ''), 'ko');
+    const f = {
+        urgent:  (a, b) => a.urgency - b.urgency || byId(a, b),
+        recent:  (a, b) => (a.agoDays ?? Infinity) - (b.agoDays ?? Infinity) || a.urgency - b.urgency || byId(a, b),
+        name:    (a, b) => byName(a, b) || byId(a, b),
+        trainer: (a, b) => String(a.trainerName || '힣').localeCompare(String(b.trainerName || '힣'), 'ko')
+                           || a.urgency - b.urgency || byId(a, b)
+    }[candState.sort] || ((a, b) => a.urgency - b.urgency || byId(a, b));
+    return list.slice().sort(f);
+}
+
+function renderCand() {
+    const x = candCtx;
+    if (!x) return;
+    const st = candState;
+    const scoped = trainerScope || appMode;
+
+    document.getElementById('candTitle').textContent = `${rangeTitle(x)} 상담 후보`;
+    document.getElementById('candSub').textContent =
+        `${x.baseDate} 기준 · 집계 구간 ${x.rangeStart} ~ ${x.rangeEnd}` + (x.rangeType === 'daily' ? '' : ' · 지난 만료 포함');
+
+    // 담당자 선택지 — 트레이너 리포트에서는 늘 자기라 숨긴다.
+    const sel = document.getElementById('candTrainer');
+    sel.hidden = scoped;
+    if (!scoped) {
+        const opts = [ ['', '담당자 전체'] ].concat((x.trainers || []).map(t => [String(t.trainerId), t.trainerName || '(이름없음)']));
+        if (candAll.some(m => m.owner === '__check')) opts.push(['__check', '대조 필요']);
+        if (candAll.some(m => m.owner === '__none'))  opts.push(['__none', '미배정']);
+        sel.innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join('');
+        sel.value = opts.some(o => o[0] === st.trainer) ? st.trainer : '';
+        st.trainer = sel.value;
+    }
+    document.getElementById('candSearch').value = st.q;
+    document.getElementById('candSort').value = st.sort;
+
+    // 칩 숫자는 담당자·검색 조건을 반영한다 — 고른 담당자의 수와 명단이 맞아야 한다.
+    const q = st.q.trim().replace(/-/g, '').toLowerCase();
+    const base = candAll.filter(m =>
+        (!st.trainer || m.owner === st.trainer)
+        && (!q || String(m.memberName || '').toLowerCase().includes(q) || String(m.memberPhone || '').includes(q)));
+    const dates = [...new Set(base.flatMap(m => m.items.filter(i => i.days >= 0).map(i => i.endDate)))].sort().slice(0, 6);
+    if (st.kind === 'date' && !dates.includes(st.date) && !base.some(m => m.items.some(i => i.endDate === st.date))) {
+        st.kind = 'all'; st.date = '';
+    }
+    const kindLabel = k => k === 'face' ? `${dayLabel(x.baseDate)} 대면` : CAND_KINDS[k].label;
+    const chip = (key, label, n, extra) =>
+        `<button type="button" class="cand-chip ${extra ? '' : ''}${(st.kind === key && (key !== 'date' || st.date === extra)) ? ' on' : ''}"
+                 data-kind="${key}" ${extra ? `data-date="${extra}"` : ''} aria-pressed="${st.kind === key && (key !== 'date' || st.date === extra)}">${esc(label)}<b>${n}</b></button>`;
+    document.getElementById('candChips').innerHTML =
+        Object.keys(CAND_KINDS).map(k => chip(k, kindLabel(k), base.filter(CAND_KINDS[k].test).length)).join('')
+        + dates.map(dt => chip('date', dt.slice(5).replace('-', '.'),
+                               base.filter(m => m.items.some(i => i.endDate === dt)).length, dt)).join('');
+
+    const test = st.kind === 'date' ? (m => m.items.some(i => i.endDate === st.date))
+                                    : (CAND_KINDS[st.kind] || CAND_KINDS.all).test;
+    const list = candSorted(base.filter(test));
+    const pages = Math.max(1, Math.ceil(list.length / CAND_PAGE));
+    st.page = Math.min(Math.max(1, st.page), pages);
+    const from = (st.page - 1) * CAND_PAGE;
+    const pageRows = list.slice(from, from + CAND_PAGE);
+    const items = list.reduce((a, m) => a + m.items.length, 0);
+    document.getElementById('candCount').textContent = `${list.length}명 · 만료 상품 ${items}건`;
+
+    const typeCls = c => c === 'LOCKER' ? 't-lock' : c === 'ITEM' ? 't-item' : 't-mem';
+    document.getElementById('candTbody').innerHTML = pageRows.length === 0
+        ? empty(7, q ? '검색 결과가 없습니다.' : '이 조건에 해당하는 회원이 없습니다.')
+        : pageRows.map(m => {
+            const checks = [];
+            if (m.upcoming) checks.push(m.nextDays === 0 ? '<span class="chk today">당일 만료</span>'
+                                                         : `<span class="chk left">${m.nextDays}일 남음</span>`);
+            else if (m.past) checks.push(`<span class="chk ago">${m.agoDays}일 지남</span>`);
+            if (m.pt) checks.push('<span class="chk pt">PT 임박</span>');
+            const endCell = m.upcoming ? `<b>${m.nextDate.slice(5).replace('-', '.')}</b>`
+                          : m.past ? `${m.agoDate.slice(5).replace('-', '.')}` : '—';
+            const prod = m.hasExp ? `<span class="exp-items">${m.items.map(i =>
+                    `<span class="exp-chip ${i.days < 0 ? 'past' : typeCls(i.code)}">${esc(i.label)} ${esc(i.endDate.slice(5).replace('-', '.'))}</span>`).join('')}</span>` : '—';
+            const ptCell = m.pt ? `${m.pt.remaining}회 · ${m.pt.days != null ? `약 ${m.pt.days}일 후` : '추정 불가'}` : '—';
+            const when = m.lessons.map(l => `${String(l.startTime).slice(0, 5)} ${l.lessonType === 'ONE_POINT' ? '원포인트' : 'PT'}`);
+            const meta = when.length ? `<span class="cand-meta">${esc(dayLabel(x.baseDate))} 대면 ${esc(when.join(' · '))}</span>` : '';
+            const addon = m.addonOnly ? '<span class="tag-addon">부가상품만</span>' : '';
+            const owner = m.owner === '__none' ? '<span class="chip-na">미배정</span>'
+                        : m.owner === '__check' ? `${nm(m.trainerName)} <span class="chip-warn">대조 필요</span>` : nm(m.trainerName);
+            return `<tr>
+                <td><span class="cand-name">${nm(m.memberName)}</span>${addon}${meta}${m.pt ? `<span class="cand-meta pt-inline">PT ${esc(ptCell)}</span>` : ''}<span class="chk-inline">${checks.join('')}</span></td>
+                <td>${phoneCell(m.memberPhone)}</td>
+                <td class="col-owner">${owner}</td>
+                <td class="c-end">${endCell}</td>
+                <td class="c-prod">${prod}</td>
+                <td class="c-pt">${ptCell}</td>
+                <td class="c-chk">${checks.join('')}</td>
+            </tr>`;
+        }).join('');
+    document.getElementById('candRange').textContent = list.length
+        ? `${from + 1}–${from + pageRows.length} / ${list.length}명 · ${CAND_PAGE}행씩` : '';
+    document.getElementById('candPage').textContent = `${st.page} / ${pages}`;
+    document.getElementById('candPrev').disabled = st.page <= 1;
+    document.getElementById('candNext').disabled = st.page >= pages;
+    document.getElementById('candNote').textContent =
+        '‘—’는 해당 사항이 없다는 뜻입니다. 같은 날 끝나는 상품은 회원당 한 줄로 묶었습니다. '
+        + `PT 소진 예상은 ${x.rangeType === 'monthly' ? '최근 3개월' : '최근 4주'} 사용 기록으로 계산하고, 1개월 30일·1주 7일로 환산해 반올림합니다. `
+        + '대면 여부는 기준일 일정 기준이며, 대면 예정인 회원은 별도 연락에 넣지 않습니다.';
+}
+
+document.getElementById('candChips').addEventListener('click', e => {
+    const b = e.target.closest('button[data-kind]');
+    if (!b) return;
+    candState.kind = b.dataset.kind;
+    candState.date = b.dataset.date || '';
+    candState.page = 1;
+    renderCand();
+});
+document.getElementById('candSearch').addEventListener('input', e => { candState.q = e.target.value; candState.page = 1; renderCand(); });
+document.getElementById('candTrainer').addEventListener('change', e => { candState.trainer = e.target.value; candState.page = 1; renderCand(); });
+document.getElementById('candSort').addEventListener('change', e => { candState.sort = e.target.value; candState.page = 1; renderCand(); });
+document.getElementById('candOverlay').addEventListener('click', e => { if (e.target.id === 'candOverlay') closeCand(); });
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !document.getElementById('candOverlay').hidden) closeCand();
+});
 
 /** 한국 날짜 기준 오늘(YYYY-MM-DD). */
 function todayKst() {
@@ -1332,24 +1614,30 @@ function render(x) {
     if (trainerScope) x = scopeToTrainer(x);
     applyScopeChrome(x);
     document.getElementById('baseDate').value = x.baseDate;
+    const daySeg = document.getElementById('daySeg');
+    daySeg.hidden = x.rangeType !== 'daily';
+    daySeg.querySelectorAll('button').forEach(b =>
+        b.classList.toggle('on', addDays(todayKst(), Number(b.dataset.day)) === x.baseDate));
     document.querySelectorAll('.js-day').forEach(el => { el.textContent = dayLabel(x.baseDate); });
     setTodoHint();
     document.getElementById('rangeHint').textContent =
         `집계 구간 ${x.rangeStart} ~ ${x.rangeEnd}`;
 
     const f = x.freshness || {};
+    // 자료 출처(MAK 검수 p11) — 지점과 조회 시점, 원천별 최종 기록을 적는다. 일정은 미래 날짜로
+    // 미리 등록되므로 '가장 늦은 일정'은 최종 기록 시각이 아니라 등록된 일정의 끝 날짜다.
+    const nowKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
     document.getElementById('srcBody').innerHTML = `
-        스키마 <code>${esc(x.schema)}</code> · 지점 <b>${esc(x.gymName || '(이름 없음)')}</b>
-        (gym_id ${esc(x.gymId)}) — 로그인 계정의 소속 지점으로 고정<br>
-        데이터 최종 기록: 회원가입 ${dt(f.lastUser)} · 이용권 ${dt(f.lastMembership)} ·
-        티켓로그 ${dt(f.lastTicketLog)} · 스케줄 ${d(f.lastSchedule)} · 출퇴근 ${d(f.lastAttendance)}<br>
+        지점 <b>${esc(x.gymName || '(이름 없음)')}</b> — 로그인 계정의 소속 지점으로 고정 ·
+        조회 시점 ${esc(nowKst)} · 스키마 <code>${esc(x.schema)}</code><br>
+        최종 기록: 회원가입 ${dt(f.lastUser)} · 이용권 ${dt(f.lastMembership)} · 티켓로그 ${dt(f.lastTicketLog)} ·
+        출퇴근 ${d(f.lastAttendance)} · 등록된 가장 늦은 일정 ${d(f.lastSchedule)}(미래 일정 포함)<br>
         <b>${x.liveSchema
-            ? '현재 접속 DB를 그대로 읽습니다 — 테스트 지점(ZZ99)은 합성 데이터입니다.'
-            : '운영 덤프 사본이라 최신이 아니며, 운영은 UTC·로컬은 KST로 저장돼 날짜 경계가 9시간 어긋납니다.'}</b>
-        숫자를 실적으로 읽지 마세요.`;
+            ? '현재 접속 DB를 그대로 읽습니다. 테스트용 합성 계정이 섞인 지점이면 실적으로 읽지 마세요 — 실결제 집계는 매출 관리 기준입니다.'
+            : '운영 덤프 사본이라 최신이 아니며, 운영은 UTC·로컬은 KST로 저장돼 날짜 경계가 9시간 어긋납니다. 숫자를 실적으로 읽지 마세요.'}</b>`;
     const note = document.getElementById('srcNote');
     if (note) note.textContent = x.liveSchema
-        ? '현재 접속 DB를 그대로 읽습니다. 테스트용 가상 지점(ZZ99)은 합성 데이터라 실적이 아닙니다.'
+        ? '현재 접속 DB를 그대로 읽습니다. 테스트용 합성 계정이 섞인 지점이면 실적이 아니며, 실결제 집계는 매출 관리 기준입니다.'
         : '미리보기 단계에서는 운영 덤프 사본을 읽고 있어 최신 데이터가 아니고, 운영은 UTC·로컬은 '
           + 'KST로 저장돼 날짜 경계가 9시간 어긋납니다.';
 
@@ -1360,9 +1648,14 @@ function render(x) {
     document.getElementById('sc-lessons').textContent    = s.scheduledToday ?? 0;
     document.getElementById('sc-hold').textContent       = s.onHold ?? 0;
     document.getElementById('sc-unassigned').textContent = (x.unassigned || []).length;
+    const md = v => String(v).slice(5).replace('-', '.');
+    document.getElementById('sc-expiring-basis').textContent =
+        `${md(x.rangeStart)}~${md(x.rangeEnd)} · 재등록 제외 · 부가상품 포함`;
+    document.getElementById('sc-members-basis').textContent = s.approvedMemberRole != null
+        ? `지점 승인 기준 · 회원 역할 ${s.approvedMemberRole}명` : '회원 배정 기준';
 
-    // 첫 화면 차트
-    renderCharts(x);
+    // 첫 화면 — 상담 계획(후보 수·남은 만료 일정·담당자별 후보)
+    renderPlan(x);
 
     // 접힌 섹션 머리에 건수를 적어, 펼치지 않아도 규모를 알 수 있게 한다.
     const cnt = (id, n, unit) => {
@@ -1405,9 +1698,6 @@ function render(x) {
          <span class="th-sub">(원본: user_profiles.trainer_id / trainer_members)</span>.
          어느 쪽을 정본으로 삼을지는 아직 결정되지 않았고, 트레이너별 숫자가 그에 따라 달라집니다.`;
 
-    // 트레이너별 "숫자" 뒤의 실제 명단 — 같은 응답으로 만든다.
-    renderSalesList(x);
-
     renderExpiring(x);
 
     // PT 소진 예상
@@ -1423,7 +1713,7 @@ function render(x) {
                 <td style="font-weight:600">${p.remaining}</td>
                 <td>${p.usedInWindow}</td>
                 <td>${p.avgPerPeriod} / ${esc(p.unit)}</td>
-                <td>${p.estimatable ? `${p.periodsLeft} ${esc(p.unit)}` : '<span class="na">추정 불가</span>'}</td>
+                <td>${p.estimatable ? `${p.periodsLeft} ${esc(p.unit)} <span class="na">(약 ${ptDays(p)}일)</span>` : '<span class="na">추정 불가</span>'}</td>
                 <td>${p.estimatable
                         ? (p.depletingSoon ? '<span class="chip-warn">소진 임박</span>' : '<span class="chip-ok">여유</span>')
                         : '<span class="chip-na">사용 이력 없음</span>'}</td>

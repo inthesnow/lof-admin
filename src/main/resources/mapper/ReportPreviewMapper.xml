@@ -10,7 +10,7 @@
 <mapper namespace="com.linkfit.admin.mapper.ReportPreviewMapper">
 
     <select id="findGymName" resultType="string">
-        SELECT name FROM ${schema}gym WHERE id = #{gymId}
+        SELECT CONCAT(name, IFNULL(CONCAT(' · ', branch_code), '')) FROM ${schema}gym WHERE id = #{gymId}
     </select>
 
     <select id="findDataFreshness" resultType="map">
@@ -28,6 +28,13 @@
           (SELECT COUNT(*) FROM ${schema}user_gym ug
             WHERE ug.gym_id = #{gymId} AND ug.is_active = 1 AND ug.status = 'APPROVED')
             AS approvedMembers,
+
+          <!-- 대시보드·회원 관리는 회원 역할만 센다(MAK 검수 p11: 646 vs 639) — 같은 승인 집합에서
+               회원 역할만 따로 세서 두 숫자의 관계를 화면에 적는다. -->
+          (SELECT COUNT(*) FROM ${schema}user_gym ug
+             JOIN ${schema}users u ON u.user_id = ug.user_id AND u.role = 'MEMBER'
+            WHERE ug.gym_id = #{gymId} AND ug.is_active = 1 AND ug.status = 'APPROVED')
+            AS approvedMemberRole,
 
           (SELECT COUNT(DISTINCT ms.user_id)
              FROM ${schema}membership ms
@@ -135,7 +142,7 @@
                up.contact   AS memberPhone,
                ms.type      AS productType,
                DATE_FORMAT(ms.end_date,'%Y-%m-%d') AS endDate,
-               DATEDIFF(ms.end_date, #{rangeStart}) AS daysFromRangeStart,
+               DATEDIFF(ms.end_date, #{baseDate}) AS daysFromBase,
                tm.trainer_id AS trainerId,
                tup.name      AS trainerName,
                tup.contact   AS trainerPhone
