@@ -29,11 +29,18 @@
     <insert id="insert" parameterType="map" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO report_contact_logs
             (gym_id, member_id, trainer_id, method, result, progress, remark,
-             contact_date, next_contact_date, created_by_crm_id)
+             contact_date, next_contact_date, created_by_crm_id, request_key)
         VALUES
             (#{gymId}, #{memberId}, #{trainerId}, #{method}, #{result}, #{progress}, #{remark},
-             #{contactDate}, #{nextContactDate}, #{createdByCrmId})
+             #{contactDate}, #{nextContactDate}, #{createdByCrmId}, #{requestKey})
     </insert>
+
+    <!-- 같은 저장 요청이 다시 왔는지 — 지점 안에서 request_key는 유일하다(uq_rcl_request). -->
+    <select id="findByRequestKey" resultType="map">
+        SELECT id, member_id AS memberId, trainer_id AS trainerId
+          FROM report_contact_logs
+         WHERE gym_id = #{gymId} AND request_key = #{requestKey}
+    </select>
 
     <select id="findByMember" resultType="map">
         SELECT <include refid="logColumns"/>

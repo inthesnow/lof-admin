@@ -23,6 +23,9 @@ public interface ReportContactLogMapper {
     /** 키: gymId, memberId, trainerId, method, result, progress, remark, contactDate, nextContactDate, createdByCrmId. */
     void insert(Map<String, Object> row);
 
+    Map<String, Object> findByRequestKey(@Param("gymId") Long gymId,
+                                         @Param("requestKey") String requestKey);
+
     /** 한 회원의 전체 상담 이력 — 최근 상담일 순. */
     List<Map<String, Object>> findByMember(@Param("gymId") Long gymId,
                                            @Param("memberId") String memberId);

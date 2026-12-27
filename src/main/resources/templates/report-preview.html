@@ -1767,10 +1767,22 @@ function resultOptions(method) {
     return ['PROGRESS', 'RECALL'].concat(method === 'TM' ? ['ABSENT'] : []).concat(['REJECTED']);
 }
 
+/**
+ * 저장 요청 키 — 한 번의 '기록하기'에 하나. 응답을 못 받아 다시 눌러도 같은 키라 서버가 한 건만 남긴다.
+ * 저장에 성공해야 새 키로 바꾼다. randomUUID는 보안 출처(https·localhost)에서만 있어 대체 경로를 둔다.
+ */
+function newRequestKey() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    return Array.from(b, x => x.toString(16).padStart(2, '0')).join('');
+}
+
 function openContact(memberId) {
     const m = candAll.find(c => String(c.memberId) === String(memberId));
     if (!m) return;
-    tm = { m, saving: false, form: { method: '', result: '', progress: '', remark: '', date: todayKst(), next: '' } };
+    tm = { m, saving: false, key: newRequestKey(),
+           form: { method: '', result: '', progress: '', remark: '', date: todayKst(), next: '' } };
     document.getElementById('tmSub').textContent =
         `${m.memberName || '(이름없음)'} · ${m.trainerName ? m.trainerName + ' 트레이너' : '담당 미배정'}`;
     document.getElementById('tmOverlay').hidden = false;
@@ -1842,6 +1854,7 @@ async function saveContact() {
             method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
             body: JSON.stringify({
                 memberId: m.memberId,
+                requestKey: tm.key,
                 // 앱 세션이면 서버가 토큰의 트레이너로 덮어쓴다. 관리자 미리보기만 이 값을 쓴다.
                 trainerId: scopeTrainerId || m.trainerId || null,
                 method: f.method, result: f.result, progress: f.progress, remark: f.remark,
@@ -1851,6 +1864,7 @@ async function saveContact() {
         const j = await res.json();
         if (!j.success) throw new Error(j.message || '저장하지 못했습니다.');
         const memberId = m.memberId;
+        tm.key = newRequestKey();
         tm.form = { method: '', result: '', progress: '', remark: '', date: todayKst(), next: '' };
         tm.saving = false;
         renderContactForm();

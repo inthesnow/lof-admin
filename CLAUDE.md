@@ -1814,7 +1814,12 @@ LF01 `seo` 계정으로 앱 트레이너 모드 → 내 리포트를 열면 "권
 **대면 및 TM 기록(p19·p20)** — `report_contact_logs` 하나만 쓴다(원천 테이블 무변경).
 운영 적용 SQL: `docs/sql/PROD_DEPLOY_20261228_report_contact_logs.sql`(**운영 미적용, SQL 먼저 → jar**).
 - 결과 `PROGRESS`(상담 진행)/`RECALL`(재연락 요청)/`ABSENT`(부재, **TM만**)/`REJECTED`(거절, 다음
-  연락일을 버린다). 다음 연락일 ≥ 상담일. 검증은 `ReportContactLogService`(테스트 7건).
+  연락일을 버린다). 다음 연락일 ≥ 상담일. 검증은 `ReportContactLogService`(테스트 12건).
+- **같은 저장 요청은 한 건만 남는다** — 화면이 '기록하기'마다 `requestKey`(UUID)를 만들어 보내고,
+  `(gym_id, request_key)` 유니크로 막는다. 이미 있는 키면 새로 쓰지 않고 그 기록을 `duplicate=true`로
+  돌려준다(동시 요청의 유니크 충돌도 같은 응답). 키는 저장에 **성공해야** 새로 만든다 — 응답을 못 받아
+  다시 눌러도 같은 키다. 키가 없는 요청(배포 전에 열어 둔 화면)은 예전처럼 저장한다.
+  검증: 순차 2회·동시 5회 모두 1행, 브라우저에서 첫 응답을 끊고 재시도해도 1행.
 - **작성은 담당 트레이너만**: 앱 세션은 토큰의 trainerId로만 저장(본문 값 무시), 관리자 세션은
   앱 미리보기에서만 본문 trainerId를 쓴다. 어느 쪽이든 `trainer_members` 담당이 아니면 거절.
 - `ReportScopeInterceptor`는 `/api/report-preview/contacts`(저장·회원별 이력)만 앱에 연다.
