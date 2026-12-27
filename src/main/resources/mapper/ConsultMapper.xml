@@ -16,28 +16,56 @@
         <result property="consultDate" column="consult_date"/>
         <result property="staffId"     column="staff_id"/>
         <result property="staffName"   column="staff_name"/>
+        <result property="source"          column="source"/>
+        <result property="nextContactDate" column="next_contact_date"/>
+        <result property="remark"          column="remark"/>
     </resultMap>
 
     <!-- yearMonth('YYYY-MM')가 오면 그 달의 상담만. countStats의 monthly 분기와 같은
-         기준(consult_date, 상담일)을 쓴다 — 목록과 통계 숫자가 어긋나지 않게 하기 위함. -->
+         기준(consult_date, 상담일)을 쓴다 — 목록과 통계 숫자가 어긋나지 않게 하기 위함.
+
+         트레이너가 앱 리포트에서 남긴 대면·TM 기록(report_contact_logs)도 같은 목록에 합친다
+         (2026-12-28 결정 D6). 그 행은 source='CONTACT', type='CONTACT'로 구분되고 관리자는
+         열람만 한다(수정·삭제 대상 아님). type 필터가 신규/기존이면 상담 기록만, CONTACT면 그 기록만.
+         상단 통계(countStats)는 consult만 센다 — 신규/기존 상담 건수의 의미를 바꾸지 않기 위함. -->
+    <sql id="mergedRows">
+        SELECT * FROM (
+            <if test="type == null or type == '' or type == 'NEW' or type == 'EXISTING'">
+            SELECT 'CONSULT' AS source, c.id, c.type, c.name, c.phone, c.gender, c.user_id,
+                   c.interest, c.content, c.result, c.consult_date, c.staff_id, c.staff_name,
+                   NULL AS next_contact_date, NULL AS remark
+              FROM consult c
+             WHERE c.gym_id = #{gymId}
+            <if test="type != null and type != ''">AND c.type = #{type}</if>
+            </if>
+            <if test="type == null or type == ''">UNION ALL</if>
+            <if test="type == null or type == '' or type == 'CONTACT'">
+            SELECT 'CONTACT' AS source, l.id, 'CONTACT' AS type, mp.name, mp.contact AS phone,
+                   CASE mp.gender WHEN '남자' THEN 'M' WHEN '여자' THEN 'F' END AS gender, l.member_id AS user_id,
+                   l.method AS interest, l.progress AS content, l.result, l.contact_date AS consult_date,
+                   NULL AS staff_id, tp.name AS staff_name,
+                   l.next_contact_date, l.remark
+              FROM report_contact_logs l
+              LEFT JOIN user_profiles mp ON mp.user_id = l.member_id
+              LEFT JOIN user_profiles tp ON tp.user_id = l.trainer_id
+             WHERE l.gym_id = #{gymId}
+            </if>
+        ) u
+        <where>
+            <if test="yearMonth != null and yearMonth != ''">
+                DATE_FORMAT(u.consult_date, '%Y-%m') = #{yearMonth}
+            </if>
+        </where>
+    </sql>
+
     <select id="findAll" resultMap="consultResultMap">
-        SELECT * FROM consult
-        WHERE gym_id = #{gymId}
-        <if test="type != null and type != ''">AND type=#{type}</if>
-        <if test="yearMonth != null and yearMonth != ''">
-            AND DATE_FORMAT(consult_date, '%Y-%m') = #{yearMonth}
-        </if>
-        ORDER BY consult_date DESC, id DESC
+        <include refid="mergedRows"/>
+        ORDER BY u.consult_date DESC, u.source DESC, u.id DESC
         LIMIT #{size} OFFSET #{offset}
     </select>
 
     <select id="count" resultType="long">
-        SELECT COUNT(*) FROM consult
-        WHERE gym_id = #{gymId}
-        <if test="type != null and type != ''">AND type=#{type}</if>
-        <if test="yearMonth != null and yearMonth != ''">
-            AND DATE_FORMAT(consult_date, '%Y-%m') = #{yearMonth}
-        </if>
+        SELECT COUNT(*) FROM (<include refid="mergedRows"/>) cnt
     </select>
 
     <select id="findById" resultMap="consultResultMap">

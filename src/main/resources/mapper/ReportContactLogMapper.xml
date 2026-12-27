@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--
+  대면 및 TM 상담 기록 — report_contact_logs 전용(쓰기는 이 테이블 하나뿐).
+  회원·트레이너 이름과 연락처는 원천 테이블(user_profiles, trainer_members, user_gym)에서 읽기만 한다.
+-->
+<mapper namespace="com.linkfit.admin.mapper.ReportContactLogMapper">
+
+    <sql id="logColumns">
+        l.id, l.member_id AS memberId, l.trainer_id AS trainerId,
+        l.method, l.result, l.progress, l.remark,
+        DATE_FORMAT(l.contact_date, '%Y-%m-%d')      AS contactDate,
+        DATE_FORMAT(l.next_contact_date, '%Y-%m-%d') AS nextContactDate,
+        DATE_FORMAT(l.created_at, '%Y-%m-%d %H:%i')  AS createdAt,
+        mp.name AS memberName, mp.contact AS memberPhone,
+        tp.name AS trainerName
+    </sql>
+
+    <select id="isAssignedMember" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+              FROM trainer_members tm
+              JOIN user_gym ug ON ug.user_id = tm.member_id AND ug.gym_id = #{gymId}
+             WHERE tm.trainer_id = #{trainerId} AND tm.member_id = #{memberId}
+        )
+    </select>
+
+    <insert id="insert" parameterType="map" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO report_contact_logs
+            (gym_id, member_id, trainer_id, method, result, progress, remark,
+             contact_date, next_contact_date, created_by_crm_id)
+        VALUES
+            (#{gymId}, #{memberId}, #{trainerId}, #{method}, #{result}, #{progress}, #{remark},
+             #{contactDate}, #{nextContactDate}, #{createdByCrmId})
+    </insert>
+
+    <select id="findByMember" resultType="map">
+        SELECT <include refid="logColumns"/>
+          FROM report_contact_logs l
+          LEFT JOIN user_profiles mp ON mp.user_id = l.member_id
+          LEFT JOIN user_profiles tp ON tp.user_id = l.trainer_id
+         WHERE l.gym_id = #{gymId} AND l.member_id = #{memberId}
+         ORDER BY l.contact_date DESC, l.id DESC
+    </select>
+
+    <!-- "최근"은 상담일이 늦은 것, 같은 날이면 나중에 쓴 것 — 화면의 상담 이력 순서와 같다. -->
+    <select id="findLatestPerMember" resultType="map">
+        SELECT x.memberId, x.trainerId, x.method, x.result,
+               x.contactDate, x.nextContactDate, x.logCount
+          FROM (
+            SELECT l.member_id AS memberId, l.trainer_id AS trainerId, l.method, l.result,
+                   DATE_FORMAT(l.contact_date, '%Y-%m-%d')      AS contactDate,
+                   DATE_FORMAT(l.next_contact_date, '%Y-%m-%d') AS nextContactDate,
+                   COUNT(*) OVER (PARTITION BY l.member_id) AS logCount,
+                   ROW_NUMBER() OVER (PARTITION BY l.member_id
+                                      ORDER BY l.contact_date DESC, l.id DESC) AS rn
+              FROM report_contact_logs l
+             WHERE l.gym_id = #{gymId}
+            <if test="trainerId != null and trainerId != ''">
+               AND EXISTS (SELECT 1 FROM trainer_members tm
+                            WHERE tm.member_id = l.member_id AND tm.trainer_id = #{trainerId})
+            </if>
+          ) x
+         WHERE x.rn = 1
+    </select>
+
+    <select id="findReport" resultType="map">
+        SELECT * FROM (
+            SELECT <include refid="logColumns"/>,
+                   ROW_NUMBER() OVER (PARTITION BY l.member_id
+                                      ORDER BY l.contact_date DESC, l.id DESC) AS rn
+              FROM report_contact_logs l
+              LEFT JOIN user_profiles mp ON mp.user_id = l.member_id
+              LEFT JOIN user_profiles tp ON tp.user_id = l.trainer_id
+             WHERE l.gym_id = #{gymId}
+        ) r
+        WHERE 1 = 1
+        <if test="keyword != null and keyword != ''">
+          AND (r.memberName LIKE CONCAT('%', #{keyword}, '%')
+               OR r.trainerName LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="followOnly">
+          AND r.rn = 1 AND (r.nextContactDate IS NOT NULL OR r.result = 'RECALL')
+        </if>
+        <choose>
+            <when test="sort == 'next'">
+                ORDER BY r.nextContactDate IS NULL, r.nextContactDate, r.contactDate DESC, r.id DESC
+            </when>
+            <otherwise>
+                ORDER BY r.id DESC
+            </otherwise>
+        </choose>
+        LIMIT 500
+    </select>
+
+</mapper>

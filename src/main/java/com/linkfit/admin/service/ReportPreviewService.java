@@ -43,6 +43,8 @@ public class ReportPreviewService {
      */
     private final ReportTodoTemplateMapper todoTemplateMapper;
     private final ReportTodoCheckMapper todoCheckMapper;
+    /** 대면 및 TM 기록 — 위 두 설정과 같은 이유로 현재 접속 DB에서 읽는다. */
+    private final ReportContactLogService contactService;
 
     /**
      * 조회 대상 스키마 접두어. 비워두면 현재 접속 DB(=운영/로컬 실 데이터)를 그대로 읽는다.
@@ -53,10 +55,12 @@ public class ReportPreviewService {
 
     public ReportPreviewService(ReportPreviewMapper mapper,
                                 ReportTodoTemplateMapper todoTemplateMapper,
-                                ReportTodoCheckMapper todoCheckMapper) {
+                                ReportTodoCheckMapper todoCheckMapper,
+                                ReportContactLogService contactService) {
         this.mapper = mapper;
         this.todoTemplateMapper = todoTemplateMapper;
         this.todoCheckMapper = todoCheckMapper;
+        this.contactService = contactService;
     }
 
     @PostConstruct
@@ -162,6 +166,10 @@ public class ReportPreviewService {
         applyTodoChecks(todos, gymId, baseDate);
         out.put("todos", todos);
         out.put("unavailable", unavailableSections());
+        // 회원별 최근 상담 기록 — 후보 명단에 '최근 거절'·'재연락' 표시를 얹는다(결정 D5: 거절해도
+        // 후보에서 빼지 않고 표시만). 앱 세션은 자기 담당 회원 것만 받는다.
+        out.put("contactLatest", contactService.latestPerMember(gymId,
+                scopeTrainerId == null || scopeTrainerId.isBlank() ? null : scopeTrainerId));
 
         if (scopeTrainerId != null && !scopeTrainerId.isBlank()) {
             scopeToTrainer(out, scopeTrainerId);

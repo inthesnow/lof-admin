@@ -27,6 +27,7 @@
                 </div>
             </div>
         </div>
+        <button type="button" class="rpt-btn" id="rptBtn" onclick="openReport()">업무 보고 <b id="rptCount"></b></button>
         <button type="button" class="theme-toggle" id="themeToggle" onclick="toggleTheme()" aria-label="화면 테마 바꾸기"></button>
         <button type="button" class="embed-close" id="embedClose" onclick="closeEmbed()"
                 title="닫기" aria-label="닫기">
@@ -296,6 +297,51 @@
             <div class="cand-note" id="candNote"></div>
         </div>
     </div>
+    <!-- 대면 및 TM 기록(MAK 검수 p19) — 앱에서는 작성, 관리자는 이력 열람만. -->
+    <div class="cand-overlay tm-overlay" id="tmOverlay" hidden>
+        <div class="cand-dialog tm-dialog" role="dialog" aria-modal="true" aria-labelledby="tmTitle">
+            <div class="cand-head">
+                <div>
+                    <div class="cand-title" id="tmTitle">대면 및 TM 기록</div>
+                    <div class="cand-sub" id="tmSub"></div>
+                </div>
+                <button type="button" class="cand-close" onclick="closeContact()" aria-label="닫기">
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                </button>
+            </div>
+            <div id="tmForm" class="tm-form"></div>
+            <div class="tm-hist-title">상담 이력</div>
+            <div id="tmHistory" class="tm-hist"></div>
+        </div>
+    </div>
+    <!-- 관리자 업무 보고(MAK 검수 p20) — 열람 전용. -->
+    <div class="cand-overlay" id="rptOverlay" hidden>
+        <div class="cand-dialog rpt-dialog" role="dialog" aria-modal="true" aria-labelledby="rptTitle">
+            <div class="cand-head">
+                <div>
+                    <div class="cand-title" id="rptTitle">업무 보고</div>
+                    <div class="cand-sub">트레이너가 남긴 대면·TM 상담 기록 · 관리자는 열람만 합니다. 결제 내역은 매출 관리에서 따로 확인합니다.</div>
+                </div>
+                <button type="button" class="cand-close" onclick="closeReport()" aria-label="닫기">
+                    <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+                </button>
+            </div>
+            <div class="cand-chips" id="rptChips">
+                <button type="button" class="cand-chip on" data-mode="all">전체 기록</button>
+                <button type="button" class="cand-chip" data-mode="follow">재연락 명단</button>
+            </div>
+            <div class="cand-tools">
+                <input type="search" id="rptSearch" class="ctrl-input" placeholder="회원명이나 담당자명으로 검색" aria-label="회원명이나 담당자명으로 검색">
+                <select id="rptSort" class="ctrl-input" aria-label="정렬">
+                    <option value="recent">최근 작성순</option>
+                    <option value="next">다음 연락일순</option>
+                </select>
+                <span class="cand-count" id="rptInfo"></span>
+            </div>
+            <div id="rptList" class="rpt-list"></div>
+            <div class="cand-note">여러 번 상담해도 재연락 명단은 한 사람에 한 줄입니다 — 가장 최근 상담에 재연락 요청이나 다음 연락일이 있을 때만 올립니다. 부재는 거절로 보지 않습니다.</div>
+        </div>
+    </div>
 </main>
 
 <style>
@@ -405,6 +451,76 @@
 .chk.ago   { background:var(--surface-up); color:var(--text-secondary); }
 .chk.pt    { background:rgba(26,127,55,.12); color:var(--success); }
 .chk + .chk { margin-left:4px; }
+/* ── 대면 및 TM 기록 · 업무 보고(MAK 검수 p19·p20) ── */
+.chk.rej    { background:rgba(207,34,46,.1); color:var(--error); }
+.chk.recall { background:rgba(154,103,0,.12); color:#8D5A00; }
+.chk.logged { background:var(--surface-up); color:var(--text-secondary); }
+.tm-btn {
+    display:inline-flex; align-items:center; gap:4px; margin-top:6px; padding:4px 10px;
+    border:1px solid var(--border); border-radius:8px; background:var(--surface-up);
+    font-size:12px; font-weight:700; color:var(--accent); cursor:pointer; white-space:nowrap;
+}
+.tm-btn.view { color:var(--text-secondary); font-weight:600; }
+.tm-overlay { z-index:320; }
+.tm-dialog { max-width:560px; }
+.tm-form fieldset { border:0; padding:0; margin:14px 0 0; min-width:0; }
+.tm-form legend, .tm-form .tm-label { font-size:13px; font-weight:700; color:var(--text-primary); margin-bottom:6px; padding:0; }
+.tm-form fieldset[disabled] { opacity:.5; }
+.tm-choices { display:flex; gap:6px; flex-wrap:wrap; }
+.tm-choices label { position:relative; }
+.tm-choices input { position:absolute; opacity:0; pointer-events:none; }
+.tm-choices span {
+    display:inline-block; padding:7px 14px; border:1px solid var(--border); border-radius:9px;
+    background:var(--surface-up); font-size:13px; font-weight:600; color:var(--text-secondary); cursor:pointer;
+}
+.tm-choices input:checked + span { background:var(--accent); border-color:var(--accent); color:#fff; }
+.tm-choices input:focus-visible + span { outline:2px solid var(--accent); outline-offset:2px; }
+.tm-form .tm-label { display:block; margin-top:14px; }
+.tm-form textarea {
+    width:100%; box-sizing:border-box; padding:9px 11px; border:1px solid var(--border); border-radius:9px;
+    background:var(--surface); color:var(--text-primary); font:inherit; font-size:13.5px; resize:vertical;
+}
+.tm-dates { display:flex; gap:10px; margin-top:14px; }
+.tm-dates label { flex:1; font-size:13px; font-weight:700; color:var(--text-primary); }
+.tm-dates small { font-weight:500; color:var(--text-muted); }
+.tm-dates input { display:block; width:100%; box-sizing:border-box; margin-top:6px; }
+.tm-error { min-height:18px; margin:8px 0 0; font-size:12.5px; color:var(--error); }
+.tm-save {
+    width:100%; margin-top:6px; padding:11px; border:0; border-radius:10px;
+    background:var(--accent); color:#fff; font-size:14px; font-weight:700; cursor:pointer;
+}
+.tm-save:disabled { opacity:.45; cursor:default; }
+.tm-readonly { margin-top:12px; padding:10px 12px; border-radius:9px; background:var(--surface-up); font-size:12.5px; color:var(--text-secondary); }
+.tm-hist-title { margin-top:18px; font-size:13px; font-weight:700; color:var(--text-primary); }
+.tm-hist { margin-top:6px; }
+.tm-log { padding:10px 0; border-top:1px solid var(--border); }
+.tm-log-head { display:flex; justify-content:space-between; gap:8px; align-items:center; font-size:13px; }
+.tm-log-head b { color:var(--text-primary); }
+.tm-log p { margin:4px 0 0; font-size:12.5px; color:var(--text-secondary); white-space:pre-wrap; word-break:break-word; }
+.tm-log small { color:var(--text-muted); }
+.rpt-btn {
+    flex:none; margin-left:auto; margin-right:8px; padding:7px 12px; border:1px solid var(--border); border-radius:9px;
+    background:var(--surface); font-size:13px; font-weight:700; color:var(--text-primary); cursor:pointer;
+}
+.rpt-btn b { color:var(--accent); margin-left:2px; }
+body.app .rpt-btn, body.embed .rpt-btn { display:none; }
+.rpt-dialog { max-width:880px; }
+.rpt-dialog .cand-tools input[type=search] { min-width:260px; }
+.rpt-row { width:100%; text-align:left; display:block; padding:12px 4px; border:0; border-top:1px solid var(--border); background:none; cursor:pointer; color:inherit; font:inherit; }
+.rpt-row:hover { background:var(--surface-up); }
+.rpt-top { display:flex; flex-wrap:wrap; gap:6px 10px; align-items:center; font-size:13.5px; }
+.rpt-top .who { font-weight:700; color:var(--text-primary); }
+.rpt-top .owner { color:var(--text-muted); font-size:12.5px; }
+.rpt-top .next { margin-left:auto; font-weight:700; color:#8D5A00; font-size:12.5px; }
+.rpt-body { display:grid; grid-template-columns:1fr 1fr; gap:4px 16px; margin-top:6px; font-size:12.5px; color:var(--text-secondary); }
+.rpt-body small { display:block; color:var(--text-muted); font-size:11.5px; }
+.rpt-body .ex { display:-webkit-box; -webkit-line-clamp:1; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-wrap; word-break:break-word; }
+.rpt-row.open .rpt-body .ex { -webkit-line-clamp:unset; display:block; }
+.rpt-empty { padding:36px 0; text-align:center; color:var(--text-muted); font-size:13px; border-top:1px solid var(--border); }
+body.app .tm-dialog { min-height:100vh; }
+body.app.theme-dark .chk.recall, body.app.theme-dark .rpt-top .next { color:#FBBF24; background:rgba(251,191,36,.14); }
+body.app.theme-dark .tm-btn { color:var(--accent-text); }
+
 .cand-pager { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px;
               font-size:12px; color:var(--text-muted); }
 .cand-pager button {
@@ -1324,8 +1440,10 @@ function buildCandidates(x) {
         pick(p).pt = { remaining: p.remaining, periodsLeft: p.periodsLeft, unit: p.unit, days: ptDays(p) };
     });
     const known = new Set((x.trainers || []).map(t => String(t.trainerId)));
+    const contactOf = new Map((x.contactLatest || []).map(c => [c.memberId, c]));
     const out = [...by.values()];
     out.forEach(m => {
+        m.contact = contactOf.get(m.memberId) || null;   // 결정 D5 — 거절해도 후보에서 빼지 않고 표시만
         m.items.sort((a, b) => a.endDate.localeCompare(b.endDate) || expRank(a.code) - expRank(b.code));
         const up = m.items.filter(i => i.days >= 0);
         const past = m.items.filter(i => i.days < 0);
@@ -1569,6 +1687,7 @@ function renderCand() {
                                                          : `<span class="chk left">${m.nextDays}일 남음</span>`);
             else if (m.past) checks.push(`<span class="chk ago">${m.agoDays}일 지남</span>`);
             if (m.pt) checks.push('<span class="chk pt">PT 임박</span>');
+            if (m.contact) checks.push(contactChip(m.contact));
             const endCell = m.upcoming ? `<b>${m.nextDate.slice(5).replace('-', '.')}</b>`
                           : m.past ? `${m.agoDate.slice(5).replace('-', '.')}` : '—';
             const prod = m.hasExp ? `<span class="exp-items">${m.items.map(i =>
@@ -1580,7 +1699,7 @@ function renderCand() {
             const owner = m.owner === '__none' ? '<span class="chip-na">미배정</span>'
                         : m.owner === '__check' ? `${nm(m.trainerName)} <span class="chip-warn">대조 필요</span>` : nm(m.trainerName);
             return `<tr>
-                <td><span class="cand-name">${nm(m.memberName)}</span>${addon}${meta}${m.pt ? `<span class="cand-meta pt-inline">PT ${esc(ptCell)}</span>` : ''}<span class="chk-inline">${checks.join('')}</span></td>
+                <td><span class="cand-name">${nm(m.memberName)}</span>${addon}${meta}${m.pt ? `<span class="cand-meta pt-inline">PT ${esc(ptCell)}</span>` : ''}<span class="chk-inline">${checks.join('')}</span>${contactButton(m)}</td>
                 <td>${phoneCell(m.memberPhone)}</td>
                 <td class="col-owner">${owner}</td>
                 <td class="c-end">${endCell}</td>
@@ -1612,9 +1731,237 @@ document.getElementById('candSearch').addEventListener('input', e => { candState
 document.getElementById('candTrainer').addEventListener('change', e => { candState.trainer = e.target.value; candState.page = 1; renderCand(); });
 document.getElementById('candSort').addEventListener('change', e => { candState.sort = e.target.value; candState.page = 1; renderCand(); });
 document.getElementById('candOverlay').addEventListener('click', e => { if (e.target.id === 'candOverlay') closeCand(); });
-document.addEventListener('keydown', e => {
-    if (e.key === 'Escape' && !document.getElementById('candOverlay').hidden) closeCand();
+document.getElementById('candTbody').addEventListener('click', e => {
+    const b = e.target.closest('button[data-tm]');
+    if (b) openContact(b.dataset.tm);
 });
+document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    // 위에 떠 있는 창부터 하나씩 닫는다 — 기록 창을 닫았는데 명단까지 닫히면 안 된다.
+    if (!document.getElementById('tmOverlay').hidden) { closeContact(); return; }
+    if (!document.getElementById('rptOverlay').hidden) { closeReport(); return; }
+    if (!document.getElementById('candOverlay').hidden) closeCand();
+});
+
+/* ── 대면 및 TM 기록(MAK 검수 p19) ──
+   작성은 앱 화면에서만 한다(관리자 미리보기 iframe 포함 — 이때는 그 트레이너 몫으로 저장된다).
+   관리자 리포트는 이력 열람만 한다. 누가 쓰는지는 서버가 토큰으로 다시 판정한다. */
+const CONTACT_METHOD = { FACE: '대면', TM: 'TM' };
+const CONTACT_RESULT = { PROGRESS: '상담 진행', RECALL: '재연락 요청', ABSENT: '부재', REJECTED: '거절' };
+const canWriteContact = appMode;
+let tm = null;
+
+const mdot = s => s ? s.slice(5).replace('-', '.') : '';
+const needsFollow = c => !!(c && (c.nextContactDate || c.result === 'RECALL'));
+function contactChip(c) {
+    if (c.result === 'REJECTED') return `<span class="chk rej">최근 거절 ${esc(mdot(c.contactDate))}</span>`;
+    if (needsFollow(c)) return `<span class="chk recall">재연락 ${c.nextContactDate ? esc(mdot(c.nextContactDate)) : '일정 미정'}</span>`;
+    return `<span class="chk logged">상담 ${esc(mdot(c.contactDate))}</span>`;
+}
+function contactButton(m) {
+    if (canWriteContact) return `<button type="button" class="tm-btn" data-tm="${esc(m.memberId)}">대면 및 TM 기록 ✎</button>`;
+    if (m.contact) return `<button type="button" class="tm-btn view" data-tm="${esc(m.memberId)}">상담 기록 ${Number(m.contact.logCount) || 1}건 ›</button>`;
+    return '';
+}
+function resultOptions(method) {
+    return ['PROGRESS', 'RECALL'].concat(method === 'TM' ? ['ABSENT'] : []).concat(['REJECTED']);
+}
+
+function openContact(memberId) {
+    const m = candAll.find(c => String(c.memberId) === String(memberId));
+    if (!m) return;
+    tm = { m, saving: false, form: { method: '', result: '', progress: '', remark: '', date: todayKst(), next: '' } };
+    document.getElementById('tmSub').textContent =
+        `${m.memberName || '(이름없음)'} · ${m.trainerName ? m.trainerName + ' 트레이너' : '담당 미배정'}`;
+    document.getElementById('tmOverlay').hidden = false;
+    renderContactForm();
+    loadContactHistory();
+}
+function closeContact() {
+    document.getElementById('tmOverlay').hidden = true;
+    tm = null;
+}
+function contactReady(f) {
+    return f.method && f.result && f.date && !(f.next && f.next < f.date);
+}
+function renderContactForm() {
+    const box = document.getElementById('tmForm');
+    if (!canWriteContact) {
+        box.innerHTML = '<div class="tm-readonly">관리자 화면에서는 기록을 열람만 합니다. 기록은 담당 트레이너가 앱 리포트에서 남깁니다.</div>';
+        return;
+    }
+    const f = tm.form;
+    const radios = (name, values, labels, cur) => values.map(v =>
+        `<label><input type="radio" name="${name}" value="${v}" ${v === cur ? 'checked' : ''}><span>${esc(labels[v])}</span></label>`).join('');
+    box.innerHTML = `
+        <fieldset><legend>상담 방식</legend><div class="tm-choices">${radios('tmMethod', ['FACE', 'TM'], CONTACT_METHOD, f.method)}</div></fieldset>
+        <fieldset ${f.method ? '' : 'disabled'}><legend>상담 결과</legend><div class="tm-choices">${radios('tmResult', resultOptions(f.method), CONTACT_RESULT, f.result)}</div></fieldset>
+        <label class="tm-label" for="tmProgress">상세 내용</label>
+        <textarea rows="2" id="tmProgress" maxlength="1000" placeholder="안내한 상품과 회원의 반응">${esc(f.progress)}</textarea>
+        <label class="tm-label" for="tmRemark">특이사항</label>
+        <textarea rows="2" id="tmRemark" maxlength="1000" placeholder="다음 상담에 참고할 요청 사항">${esc(f.remark)}</textarea>
+        <div class="tm-dates">
+            <label>상담일<input id="tmDate" type="date" class="ctrl-input" value="${esc(f.date)}" max="${todayKst()}"></label>
+            <label>다음 연락일 <small>선택</small><input id="tmNext" type="date" class="ctrl-input" min="${esc(f.date)}" value="${esc(f.next)}" ${f.result === 'REJECTED' ? 'disabled' : ''}></label>
+        </div>
+        <p class="tm-error" id="tmError" role="alert"></p>
+        <button type="button" class="tm-save" id="tmSave" onclick="saveContact()" ${contactReady(f) && !tm.saving ? '' : 'disabled'}>기록하기</button>`;
+}
+document.getElementById('tmForm').addEventListener('change', e => syncContact(e.target));
+document.getElementById('tmForm').addEventListener('input', e => syncContact(e.target));
+function syncContact(t) {
+    if (!tm) return;
+    const f = tm.form;
+    if (t.name === 'tmMethod') {
+        f.method = t.value;
+        if (!resultOptions(f.method).includes(f.result)) f.result = '';
+        renderContactForm();
+        return;
+    }
+    if (t.name === 'tmResult') {
+        f.result = t.value;
+        if (f.result === 'REJECTED') f.next = '';   // 거절은 다음 연락을 잡지 않는다
+        renderContactForm();
+        return;
+    }
+    const key = { tmProgress: 'progress', tmRemark: 'remark', tmDate: 'date', tmNext: 'next' }[t.id];
+    if (!key) return;
+    f[key] = t.value;
+    document.getElementById('tmNext').min = f.date;
+    document.getElementById('tmError').textContent = !f.date ? '상담일을 선택하세요.'
+        : (f.next && f.next < f.date) ? '다음 연락일은 상담일보다 빠를 수 없습니다.' : '';
+    document.getElementById('tmSave').disabled = !contactReady(f) || tm.saving;
+}
+async function saveContact() {
+    if (!tm || !contactReady(tm.form) || tm.saving) return;
+    const f = tm.form, m = tm.m;
+    tm.saving = true;
+    document.getElementById('tmSave').disabled = true;
+    try {
+        const res = await fetch('/api/report-preview/contacts', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+            body: JSON.stringify({
+                memberId: m.memberId,
+                // 앱 세션이면 서버가 토큰의 트레이너로 덮어쓴다. 관리자 미리보기만 이 값을 쓴다.
+                trainerId: scopeTrainerId || m.trainerId || null,
+                method: f.method, result: f.result, progress: f.progress, remark: f.remark,
+                contactDate: f.date, nextContactDate: f.result === 'REJECTED' ? null : (f.next || null)
+            })
+        });
+        const j = await res.json();
+        if (!j.success) throw new Error(j.message || '저장하지 못했습니다.');
+        const memberId = m.memberId;
+        tm.form = { method: '', result: '', progress: '', remark: '', date: todayKst(), next: '' };
+        tm.saving = false;
+        renderContactForm();
+        document.getElementById('tmError').textContent = '';
+        await loadContactHistory();
+        // 명단의 '최근 거절'·'재연락' 표시를 새 기록으로 다시 그린다.
+        await load();
+        if (!document.getElementById('candOverlay').hidden) renderCand();
+        if (tm) tm.m = candAll.find(c => String(c.memberId) === String(memberId)) || tm.m;
+    } catch (err) {
+        if (tm) {
+            tm.saving = false;
+            document.getElementById('tmError').textContent = err.message || '저장하지 못했습니다.';
+            document.getElementById('tmSave').disabled = !contactReady(tm.form);
+        }
+    }
+}
+async function loadContactHistory() {
+    if (!tm) return;
+    const box = document.getElementById('tmHistory');
+    box.innerHTML = '<div class="rpt-empty">불러오는 중…</div>';
+    try {
+        const res = await fetch(`/api/report-preview/contacts?memberId=${encodeURIComponent(tm.m.memberId)}`, { credentials: 'include' });
+        const j = await res.json();
+        const rows = (j.success && j.data) || [];
+        box.innerHTML = rows.length ? rows.map(contactLogHtml).join('')
+                                    : '<div class="rpt-empty">아직 남긴 상담 기록이 없습니다.</div>';
+    } catch (e) {
+        box.innerHTML = '<div class="rpt-empty">이력을 불러오지 못했습니다.</div>';
+    }
+}
+function contactLogHtml(c) {
+    const next = c.nextContactDate ? `다음 연락 ${esc(c.nextContactDate.replace(/-/g, '.'))}`
+               : c.result === 'RECALL' ? '다음 연락 일정 미정' : '';
+    return `<div class="tm-log">
+        <div class="tm-log-head"><b>${esc(mdot(c.contactDate))}　${esc(CONTACT_METHOD[c.method] || c.method)} · ${esc(CONTACT_RESULT[c.result] || c.result)}</b>
+            <small>${esc(c.trainerName || '')}${c.trainerName ? ' 트레이너' : ''}</small></div>
+        ${next ? `<p><b>${next}</b></p>` : ''}
+        <p><small>상세 내용</small> ${c.progress ? esc(c.progress) : '미입력'}</p>
+        <p><small>특이사항</small> ${c.remark ? esc(c.remark) : '미입력'}</p>
+    </div>`;
+}
+document.getElementById('tmOverlay').addEventListener('click', e => { if (e.target.id === 'tmOverlay') closeContact(); });
+
+/* ── 관리자 업무 보고(MAK 검수 p20) — 열람 전용 ── */
+const rpt = { mode: 'all', q: '', sort: 'recent', seq: 0 };
+function openReport() {
+    document.getElementById('rptOverlay').hidden = false;
+    document.body.style.overflow = 'hidden';
+    loadReport();
+}
+function closeReport() {
+    document.getElementById('rptOverlay').hidden = true;
+    if (document.getElementById('candOverlay').hidden) document.body.style.overflow = '';
+}
+async function loadReport() {
+    const seq = ++rpt.seq;
+    const p = new URLSearchParams({ mode: rpt.mode, sort: rpt.sort });
+    if (rpt.q.trim()) p.set('keyword', rpt.q.trim());
+    const list = document.getElementById('rptList');
+    try {
+        const res = await fetch(`/api/report-preview/contacts/report?${p}`, { credentials: 'include' });
+        const j = await res.json();
+        if (seq !== rpt.seq) return;
+        if (!j.success) throw new Error(j.message);
+        const rows = j.data || [];
+        if (rpt.mode === 'all' && !rpt.q.trim()) document.getElementById('rptCount').textContent = `${rows.length}건`;
+        document.getElementById('rptInfo').textContent =
+            rpt.mode === 'follow' ? `재연락 ${rows.length}명` : `${rows.length}건`;
+        list.innerHTML = rows.length ? rows.map(reportRowHtml).join('')
+            : `<div class="rpt-empty">${rpt.q.trim() ? '조건에 해당하는 보고가 없습니다.'
+                : rpt.mode === 'follow' ? '다음 연락이 필요한 회원이 없습니다.'
+                : '아직 등록된 업무 보고가 없습니다. 트레이너가 앱 리포트의 상담 후보 명단에서 기록하면 여기에 쌓입니다.'}</div>`;
+    } catch (e) {
+        if (seq !== rpt.seq) return;
+        list.innerHTML = '<div class="rpt-empty">업무 보고를 불러오지 못했습니다.</div>';
+    }
+}
+function reportRowHtml(c) {
+    const follow = Number(c.rn) === 1 && needsFollow(c);
+    const tagCls = c.result === 'REJECTED' ? 'rej' : follow ? 'recall' : 'logged';
+    return `<button type="button" class="rpt-row" onclick="this.classList.toggle('open')">
+        <span class="rpt-top">
+            <span class="who">${nm(c.memberName)}</span><span class="owner">${phoneCell(c.memberPhone)}</span>
+            <span class="owner">${esc(c.trainerName || '(이름없음)')} 트레이너 · ${esc((c.contactDate || '').replace(/-/g, '.'))} ${esc(CONTACT_METHOD[c.method] || '')}</span>
+            <span class="chk ${tagCls}">${esc(CONTACT_RESULT[c.result] || c.result)}</span>
+            ${follow ? `<span class="next">다음 연락 ${c.nextContactDate ? esc(c.nextContactDate.replace(/-/g, '.')) : '일정 미정'}</span>` : ''}
+        </span>
+        <span class="rpt-body">
+            <span><small>상세 내용</small><span class="ex">${c.progress ? esc(c.progress) : '미입력'}</span></span>
+            <span><small>특이사항</small><span class="ex">${c.remark ? esc(c.remark) : '미입력'}</span></span>
+        </span>
+    </button>`;
+}
+document.getElementById('rptChips').addEventListener('click', e => {
+    const b = e.target.closest('button[data-mode]');
+    if (!b) return;
+    rpt.mode = b.dataset.mode;
+    // 재연락 명단은 다음 연락일순이 기본이다(MAK p20 — "재연락을 누르면 다음 연락일 순으로").
+    rpt.sort = rpt.mode === 'follow' ? 'next' : 'recent';
+    document.getElementById('rptSort').value = rpt.sort;
+    document.querySelectorAll('#rptChips .cand-chip').forEach(c => c.classList.toggle('on', c === b));
+    loadReport();
+});
+document.getElementById('rptSearch').addEventListener('input', e => {
+    rpt.q = e.target.value;
+    clearTimeout(loadReport._t);
+    loadReport._t = setTimeout(loadReport, 250);
+});
+document.getElementById('rptSort').addEventListener('change', e => { rpt.sort = e.target.value; loadReport(); });
+document.getElementById('rptOverlay').addEventListener('click', e => { if (e.target.id === 'rptOverlay') closeReport(); });
 
 /** 한국 날짜 기준 오늘(YYYY-MM-DD). */
 function todayKst() {
@@ -1792,6 +2139,13 @@ function closeSidebar() {
 }
 
 load();
+// 헤더 '업무 보고 N건' — 관리자 화면에서만(앱 세션은 이 API가 막혀 있다).
+if (!appMode) {
+    fetch('/api/report-preview/contacts/report?mode=all', { credentials: 'include' })
+        .then(r => r.json()).then(j => {
+            if (j.success) document.getElementById('rptCount').textContent = `${(j.data || []).length}건`;
+        }).catch(() => {});
+}
 </script>
 
 </body>

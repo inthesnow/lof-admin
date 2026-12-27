@@ -2,6 +2,7 @@ package com.linkfit.admin.controller.api;
 
 import com.linkfit.admin.common.ApiResponse;
 import com.linkfit.admin.security.CrmUserDetails;
+import com.linkfit.admin.service.ReportContactLogService;
 import com.linkfit.admin.service.ReportPreviewService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -37,11 +38,14 @@ public class ReportPreviewApiController {
 
     private final ReportPreviewService service;
     private final ReportTodoCheckMapper todoCheckMapper;
+    private final ReportContactLogService contactService;
 
     public ReportPreviewApiController(ReportPreviewService service,
-                                      ReportTodoCheckMapper todoCheckMapper) {
+                                      ReportTodoCheckMapper todoCheckMapper,
+                                      ReportContactLogService contactService) {
         this.service = service;
         this.todoCheckMapper = todoCheckMapper;
+        this.contactService = contactService;
     }
 
     @GetMapping
@@ -111,6 +115,49 @@ public class ReportPreviewApiController {
         if (!key.startsWith("tpl:") || key.length() > 100) return false;
         String id = key.substring(4);
         return !id.isEmpty() && id.chars().allMatch(Character::isDigit);
+    }
+
+    /**
+     * 대면 및 TM 기록 저장(MAK 검수 p19). TODO 체크와 같은 규칙 — 앱 세션은 <b>토큰의 트레이너</b>로만
+     * 저장하고 본문의 {@code trainerId}는 무시한다. 관리자 세션(앱 화면 미리보기)은 본문 값을 쓴다.
+     * 어느 쪽이든 그 트레이너의 담당 회원이 아니면 거절한다.
+     */
+    @PostMapping("/contacts")
+    public ApiResponse<Map<String, Object>> createContact(
+            @AuthenticationPrincipal CrmUserDetails principal,
+            @RequestBody Map<String, Object> body) {
+        String trainerId = principal.isReportScope()
+                ? principal.getReportTrainerId()
+                : (body.get("trainerId") == null ? null : body.get("trainerId").toString().trim());
+        try {
+            return ApiResponse.ok(contactService.create(principal.getGymId(), trainerId,
+                                                        principal.getId(), body));
+        } catch (IllegalArgumentException e) {
+            return ApiResponse.error(e.getMessage());
+        }
+    }
+
+    /** 한 회원의 상담 이력. 앱 세션은 자기 담당 회원만 받는다. */
+    @GetMapping("/contacts")
+    public ApiResponse<List<Map<String, Object>>> contactHistory(
+            @AuthenticationPrincipal CrmUserDetails principal,
+            @RequestParam String memberId) {
+        return ApiResponse.ok(contactService.history(principal.getGymId(), memberId,
+                                                     principal.getReportTrainerId()));
+    }
+
+    /**
+     * 관리자 업무 보고(MAK 검수 p20) — 열람 전용. 앱 세션은 {@code ReportScopeInterceptor}가 막는다.
+     * {@code mode=follow}면 재연락 명단(회원당 한 줄), {@code sort=next|recent}.
+     */
+    @GetMapping("/contacts/report")
+    public ApiResponse<List<Map<String, Object>>> contactReport(
+            @AuthenticationPrincipal CrmUserDetails principal,
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false, defaultValue = "all") String mode,
+            @RequestParam(required = false, defaultValue = "recent") String sort) {
+        return ApiResponse.ok(contactService.report(principal.getGymId(), keyword,
+                                                    "follow".equals(mode), sort));
     }
 
     @GetMapping("/trainers")

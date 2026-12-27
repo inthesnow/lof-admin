@@ -26,6 +26,10 @@ public class ReportScopeInterceptor implements HandlerInterceptor {
     /** 앱에서도 호출해야 하는 유일한 /api/report-preview 하위 경로 — 본인 TODO 완료 체크. */
     private static final String TODO_CHECK_PATH = "/api/report-preview/todos/check";
 
+    /** 대면 및 TM 기록(저장·회원별 이력) — 담당 회원 확인은 컨트롤러/서비스가 토큰 기준으로 한다.
+     *  관리자 업무 보고({@code /contacts/report})는 정확히 일치하지 않으므로 여기서 막힌다. */
+    private static final String CONTACTS_PATH = "/api/report-preview/contacts";
+
     /** 정확히 이 경로이거나 이 경로 + "/..."인 요청만 통과시킨다. */
     private static final List<String> ALLOWED = List.of(
             "/report-preview",
@@ -56,7 +60,7 @@ public class ReportScopeInterceptor implements HandlerInterceptor {
         // /api/report-preview 하위의 관리자용 엔드포인트는 접두어로는 통과해버리므로 따로 막되,
         // 본인 TODO 체크는 앱에서도 해야 하므로 그 한 경로만 예외로 연다.
         if (path.startsWith("/api/report-preview/")) {
-            allowed = TODO_CHECK_PATH.equals(path);
+            allowed = TODO_CHECK_PATH.equals(path) || CONTACTS_PATH.equals(path);
         }
 
         if (allowed) {

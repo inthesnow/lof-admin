@@ -35,6 +35,7 @@
             <option value="">전체</option>
             <option value="NEW">신규 상담</option>
             <option value="EXISTING">기존 회원 상담</option>
+            <option value="CONTACT">트레이너 대면·TM 기록</option>
         </select>
         <!-- 월별 필터. 기본값은 이번 달이며, '전체 기간' 버튼으로 해제할 수 있다.
              기준은 상담일(consult_date) — 상단 통계(countStats)의 monthly와 같은 기준이다. -->
@@ -66,6 +67,22 @@
 
     <div class="pagination" id="pagination"></div>
 </main>
+
+<!-- 트레이너 대면·TM 기록 보기(열람 전용) — 앱 리포트에서 담당 트레이너가 남긴 기록 -->
+<div class="modal-overlay" id="contactModal">
+    <div class="modal">
+        <div class="modal-header">
+            <span class="modal-title">대면 및 TM 기록</span>
+            <button class="modal-close" onclick="closeContactModal()">
+                <svg viewBox="0 0 24 24" fill="currentColor" width="18" height="18"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+            </button>
+        </div>
+        <div class="modal-body" id="contactModalBody"></div>
+        <div class="modal-footer">
+            <button class="btn btn-primary" onclick="closeContactModal()">확인</button>
+        </div>
+    </div>
+</div>
 
 <!-- 상담 등록 모달 -->
 <div class="modal-overlay" id="consultModal">
@@ -155,10 +172,19 @@ function formatPhoneAsTyped(v) {
     return d.replace(/(\d{3})(\d{4})(\d+)/, '$1-$2-$3');
 }
 
-const typeLabel = { NEW: '신규', EXISTING: '기존 회원' };
-const typeBadge = { NEW: 'badge-active', EXISTING: 'badge-admin' };
-const resultLabel = { REGISTERED: '등록 완료', PENDING: '미결정', NO_SHOW: '노쇼' };
-const resultBadge = { REGISTERED: 'badge-active', PENDING: 'badge-pending', NO_SHOW: 'badge-expired' };
+const typeLabel = { NEW: '신규', EXISTING: '기존 회원', CONTACT: '트레이너 기록' };
+const typeBadge = { NEW: 'badge-active', EXISTING: 'badge-admin', CONTACT: 'badge-pending' };
+const resultLabel = { REGISTERED: '등록 완료', PENDING: '미결정', NO_SHOW: '노쇼',
+                      PROGRESS: '상담 진행', RECALL: '재연락 요청', ABSENT: '부재', REJECTED: '거절' };
+const methodLabel = { FACE: '대면', TM: 'TM' };
+// 트레이너 기록(source=CONTACT)은 관리자가 열람만 한다 — 삭제 버튼 대신 보기만 둔다.
+let contactRows = {};
+
+function esc(v) {
+    return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+const resultBadge = { REGISTERED: 'badge-active', PENDING: 'badge-pending', NO_SHOW: 'badge-expired',
+                      PROGRESS: 'badge-active', RECALL: 'badge-pending', ABSENT: 'badge-admin', REJECTED: 'badge-expired' };
 const genderLabel = { M: '남성', F: '여성' };
 
 // 필터를 바꾸면 보던 페이지 번호가 남아 "결과는 있는데 빈 목록"으로 보일 수 있어
@@ -188,22 +214,47 @@ function renderTable(consults, total) {
         tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text-muted)">상담 데이터가 없습니다.</td></tr>`;
         return;
     }
-    tbody.innerHTML = consults.map(c => `
+    contactRows = {};
+    tbody.innerHTML = consults.map(c => {
+        const isContact = c.source === 'CONTACT';
+        if (isContact) contactRows[c.id] = c;
+        const manage = isContact
+            ? `<button class="btn btn-secondary" style="padding:5px 10px;font-size:12px" onclick="openContactModal(${Number(c.id)})">보기</button>`
+            : `<button class="btn btn-danger" style="padding:5px 10px;font-size:12px" onclick="deleteConsult(${Number(c.id)})">삭제</button>`;
+        return `
         <tr>
-            <td><span class="badge ${typeBadge[c.type]}">${typeLabel[c.type]}</span></td>
-            <td>${c.name}</td>
-            <td>${formatPhone(c.phone) || '-'}</td>
+            <td><span class="badge ${typeBadge[c.type] || ''}">${esc(typeLabel[c.type] || c.type)}</span></td>
+            <td>${esc(c.name || '(이름없음)')}</td>
+            <td>${esc(formatPhone(c.phone)) || '-'}</td>
             <td>${genderLabel[c.gender] || '-'}</td>
-            <td>${c.interest || '-'}</td>
-            <td><span class="badge ${resultBadge[c.result]}">${resultLabel[c.result]}</span></td>
-            <td>${c.consultDate || '-'}</td>
-            <td>${c.staffName || '-'}</td>
-            <td style="display:flex;gap:6px">
-                <button class="btn btn-danger" style="padding:5px 10px;font-size:12px" onclick="deleteConsult(${c.id})">삭제</button>
-            </td>
-        </tr>
-    `).join('');
+            <td>${esc(isContact ? (methodLabel[c.interest] || c.interest) : c.interest) || '-'}</td>
+            <td><span class="badge ${resultBadge[c.result] || ''}">${esc(resultLabel[c.result] || c.result || '-')}</span></td>
+            <td>${esc(c.consultDate) || '-'}</td>
+            <td>${esc(c.staffName) || '-'}</td>
+            <td style="display:flex;gap:6px">${manage}</td>
+        </tr>`;
+    }).join('');
 }
+
+function openContactModal(id) {
+    const c = contactRows[id];
+    if (!c) return;
+    const next = c.nextContactDate ? c.nextContactDate : (c.result === 'RECALL' ? '일정 미정' : '-');
+    document.getElementById('contactModalBody').innerHTML = `
+        <div style="font-size:14px;line-height:1.8">
+            <b>${esc(c.name || '(이름없음)')}</b> · ${esc(formatPhone(c.phone)) || '연락처 없음'}<br>
+            ${esc(c.consultDate)} · ${esc(methodLabel[c.interest] || c.interest)} · ${esc(resultLabel[c.result] || c.result)}
+            · ${esc(c.staffName || '-')} 트레이너<br>
+            다음 연락일 ${esc(next)}
+        </div>
+        <div style="margin-top:12px;font-size:13px;font-weight:700">상세 내용</div>
+        <div style="white-space:pre-wrap;font-size:13px;color:var(--text-secondary)">${esc(c.content) || '미입력'}</div>
+        <div style="margin-top:12px;font-size:13px;font-weight:700">특이사항</div>
+        <div style="white-space:pre-wrap;font-size:13px;color:var(--text-secondary)">${esc(c.remark) || '미입력'}</div>
+        <div style="margin-top:14px;font-size:12px;color:var(--text-muted)">담당 트레이너가 앱 리포트에서 남긴 기록입니다. 관리자 화면에서는 열람만 합니다.</div>`;
+    document.getElementById('contactModal').classList.add('open');
+}
+function closeContactModal() { document.getElementById('contactModal').classList.remove('open'); }
 
 function openModal() {
     document.getElementById('modalTitle').textContent = '상담 등록';
