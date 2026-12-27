@@ -97,6 +97,10 @@
             font-size:13px; color:var(--text-secondary); line-height:1.7; white-space:pre-wrap;
             min-height:46px;
         }
+        .dm-load-error { display:none; align-items:center; gap:10px; margin:0 0 14px; padding:10px 12px;
+                         border:1px solid #F5C2C7; background:#FFF5F5; border-radius:8px; font-size:13px; color:#B42318; }
+        .dm-load-error.show { display:flex; }
+        .dm-load-error .btn { margin-left:auto; font-size:12px; padding:5px 12px; }
         .dm-memo-label { font-size:12px; font-weight:600; color:var(--text-primary); margin-bottom:6px; }
 
         /* 한 줄 요약 */
@@ -402,6 +406,12 @@
             </button>
         </div>
         <div class="modal-body">
+            <!-- 조회 실패/로그인 만료 안내 — 실패했는데 빈 이름·0원만 남아 정상 0원과 구별이 안 되던 문제(웹 01 2쪽) -->
+            <div class="dm-load-error" id="dmLoadError">
+                <span id="dmLoadErrorMsg"></span>
+                <button class="btn btn-secondary" id="dmLoadErrorBtn" type="button"></button>
+            </div>
+
             <!-- ── 프로필 헤더 (2026-11-15 시안) ────────────────────────── -->
             <div class="dm-head">
                 <img id="dmAvatar" class="dm-avatar" alt="" style="display:none">
@@ -436,16 +446,16 @@
             <!-- 한 줄 요약 -->
             <div class="dm-meta">
                 <span>최근 방문: <b id="dmLastVisit">-</b></span>
-                <span>누적방문횟수: <b id="dmVisitCount">0회</b></span>
+                <span>누적방문횟수: <b id="dmVisitCount">-</b></span>
                 <span id="dmExpiryMeta">만료 -</span>
-                <span>누적결제금액: <b id="dmPaidMeta">0원</b></span>
+                <span>누적결제금액: <b id="dmPaidMeta">-</b></span>
             </div>
 
             <!-- KPI 3칸 -->
             <div class="dm-kpis">
                 <div class="dm-kpi">
                     <div class="dm-kpi-label">총 결제 금액</div>
-                    <div class="dm-kpi-value" id="dmKpiPaid">0원</div>
+                    <div class="dm-kpi-value" id="dmKpiPaid">-</div>
                 </div>
                 <div class="dm-kpi">
                     <div class="dm-kpi-label">남은 이용 기간</div>
@@ -453,7 +463,7 @@
                 </div>
                 <div class="dm-kpi">
                     <div class="dm-kpi-label">방문 횟수</div>
-                    <div class="dm-kpi-value"><span id="dmKpiVisit">0회</span><span class="dm-kpi-note" id="dmKpiVisitNote"></span></div>
+                    <div class="dm-kpi-value"><span id="dmKpiVisit">-</span><span class="dm-kpi-note" id="dmKpiVisitNote"></span></div>
                 </div>
             </div>
 
@@ -1256,6 +1266,10 @@ function fmtDatetime(s) {
 // 안 뜨는 버그가 있었음).
 let detailMemberId = null;
 let detailMemberData = null;
+// 회원 상세 요청 세대 — 창을 열거나 닫을 때마다 올린다. 응답이 도착했을 때 세대가 바뀌어 있으면
+// (그사이 다른 회원을 열었거나 창을 닫았으면) 버린다. A를 열자마자 B를 열면 늦게 온 A 응답이
+// B 화면을 덮던 문제(웹 01 2쪽 04) 대응.
+let detailSeq = 0;
 
 // 다른 페이지("만료 및 예정 회원 관리" 등)에서 상세정보 모달만 iframe으로 띄워달라고
 // 넘어온 경우 — /members?openId=<id>&embed=1 — 목록/사이드바는 숨기고 모달만 보여준다.
@@ -1277,19 +1291,113 @@ if (embedMode) {
 // 바로 열어달라고 넘어온 경우 — /members?openId=<userId>[&tab=msg]
 const openId = new URLSearchParams(location.search).get('openId');
 const openTab = new URLSearchParams(location.search).get('tab');
-if (openId) openDetailModal(openId, openTab);
+// 스크립트 아래쪽의 let 선언(detailMembershipCache·prodSubTab 등)이 초기화된 뒤에 열어야 한다 —
+// 그 전에 부르면 TDZ ReferenceError로 멈춘다(3-1-18에서 detailMemberId로 한 번 겪은 함정).
+if (openId) document.addEventListener('DOMContentLoaded', () => openDetailModal(openId, openTab));
 
 /* ═══════════════════════════════════════════════════════════
    회원 상세정보창 (통합)
 ═══════════════════════════════════════════════════════════ */
+class DetailLoadError extends Error {
+    constructor(kind, message) { super(message); this.kind = kind; }
+}
+
+/**
+ * 회원 상세 조회용 fetch. 로그인이 풀리면 서버가 로그인 페이지로 리다이렉트해 HTML이 200으로
+ * 오는데, 그대로 res.json()을 부르면 예외로 멈추고 화면엔 빈 값이 남는다 — 그 경우를 'auth'로 구분한다.
+ */
+async function fetchDetailJson(url) {
+    let res;
+    try {
+        res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+    } catch (e) {
+        throw new DetailLoadError('network', '서버에 연결하지 못했습니다.');
+    }
+    const type = res.headers.get('content-type') || '';
+    if (res.status === 401 || (res.redirected && /\/login/.test(res.url)) || (res.ok && !type.includes('json'))) {
+        throw new DetailLoadError('auth', '로그인이 만료되었습니다. 다시 로그인해 주세요.');
+    }
+    let json = null;
+    try { json = await res.json(); } catch (e) { /* 본문 없음 */ }
+    if (!res.ok || !json || json.success === false) {
+        const msg = (json && json.message) || `회원 정보를 불러오지 못했습니다. (${res.status})`;
+        throw new DetailLoadError('server', msg);
+    }
+    return json;
+}
+
+function showDetailLoadError(err, retry) {
+    const box = document.getElementById('dmLoadError');
+    const btn = document.getElementById('dmLoadErrorBtn');
+    document.getElementById('dmLoadErrorMsg').textContent = err.message || '회원 정보를 불러오지 못했습니다.';
+    if (err.kind === 'auth') {
+        btn.textContent = '로그인';
+        btn.onclick = () => { (embedMode ? window.top : window).location.href = '/login'; };
+    } else {
+        btn.textContent = '다시 시도';
+        btn.onclick = retry;
+    }
+    box.classList.add('show');
+}
+
+function hideDetailLoadError() {
+    document.getElementById('dmLoadError').classList.remove('show');
+}
+
+/** 창을 열 때 이전 회원의 값을 전부 지운다 — 응답 전까지 앞 회원의 결제·잔여가 보이던 문제(웹 01 2쪽 04) */
+function resetDetailView(loading) {
+    detailMemberData = null;
+    detailMembershipCache = [];
+    detailMembershipLoaded = false;
+    hideDetailLoadError();
+    const text = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+    text('detailModalTitle', '회원 상세정보');
+    text('dmName', loading ? '불러오는 중…' : '–');
+    document.getElementById('dmGenderBadge').style.display = 'none';
+    document.getElementById('dmAvatar').style.display = 'none';
+    const fb = document.getElementById('dmAvatarFallback');
+    fb.style.display = '';
+    fb.textContent = '–';
+    ['dmBirth', 'dmPhone', 'dmMemo'].forEach(id => text(id, '–'));
+    text('dmLastVisit', '-');
+    text('dmVisitCount', '-');
+    text('dmKpiVisit', '-');
+    text('dmKpiVisitNote', '');
+    text('dmKpiPaid', '-');
+    text('dmPaidMeta', '-');
+    text('dmKpiDays', '-');
+    text('dmKpiExpiry', '');
+    document.getElementById('dmExpiryMeta').textContent = '만료 -';
+    ['dName', 'dPhone', 'dGender', 'dBirthDate', 'dMemberType'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.value = '';
+    });
+    const loadingHtml = '<div style="color:var(--text-muted);font-size:13px;padding:14px 0">불러오는 중...</div>';
+    document.getElementById('dmProdList').innerHTML = loadingHtml;
+    const msList = document.getElementById('membershipList');
+    if (msList) msList.innerHTML = loadingHtml;
+    renderPtSessionInfo();
+}
+
 async function openDetailModal(id, tab) {
+    const seq = ++detailSeq;
     detailMemberId = id;
+    resetDetailView(true);
     document.getElementById('detailModal').classList.add('open');
     switchDetailTab(tab || 'prod');
 
-    const res  = await fetch(`/api/members/${id}`);
-    const json = await res.json();
-    const m = json.data;
+    let m;
+    try {
+        const json = await fetchDetailJson(`/api/members/${encodeURIComponent(id)}`);
+        if (seq !== detailSeq) return;
+        m = json.data;
+        if (!m) throw new DetailLoadError('server', '회원 정보를 찾을 수 없습니다.');
+    } catch (e) {
+        if (seq !== detailSeq) return;
+        document.getElementById('dmName').textContent = '불러오지 못함';
+        document.getElementById('dmProdList').innerHTML = '';
+        showDetailLoadError(e, () => openDetailModal(id, tab));
+        return;
+    }
     detailMemberData = m;
     document.getElementById('detailModalTitle').textContent = `회원 상세정보 — ${m.name || m.id}`;
 
@@ -1307,23 +1415,26 @@ async function openDetailModal(id, tab) {
 
 /** 헤더 메모 박스 — 노트 탭의 최신 메모를 요약해서 보여준다 */
 async function loadMemberNotesIntoHeader() {
+    const seq = detailSeq;
     const box = document.getElementById('dmMemo');
     try {
-        const res  = await fetch(`/api/members/${detailMemberId}/notes`);
-        const json = await res.json();
+        const json = await fetchDetailJson(`/api/members/${encodeURIComponent(detailMemberId)}/notes`);
+        if (seq !== detailSeq) return;
         const notes = json.data || [];
         box.textContent = notes.length
             ? notes.slice(0, 3).map(n => n.content).join('\n')
             : '등록된 메모가 없습니다.';
     } catch (e) {
+        if (seq !== detailSeq) return;
         box.textContent = '메모를 불러오지 못했습니다.';
     }
 }
 
 function closeDetailModal() {
     document.getElementById('detailModal').classList.remove('open');
+    detailSeq++;   // 아직 오고 있는 응답이 닫힌 창(=다음에 열 창)에 그려지지 않게
     detailMemberId = null;
-    detailMemberData = null;
+    resetDetailView(false);
     if (embedMode) window.parent.postMessage('memberDetailModalClosed', window.location.origin);
 }
 
@@ -1446,9 +1557,26 @@ async function addPaymentMethod() {
 
 // 기본정보 탭: 사용 중/사용 가능한 상품(이용권) 목록만 새로고침
 async function loadMembershipList() {
-    const res  = await fetch(`/api/members/${detailMemberId}/memberships`);
-    const json = await res.json();
+    const seq = detailSeq;
+    const memberId = detailMemberId;
+    if (!memberId) return;
+    let json;
+    try {
+        json = await fetchDetailJson(`/api/members/${encodeURIComponent(memberId)}/memberships`);
+    } catch (e) {
+        if (seq !== detailSeq) return;
+        const fail = `<div style="color:var(--error);font-size:13px;padding:14px 0">이용권 정보를 불러오지 못했습니다.</div>`;
+        document.getElementById('dmProdList').innerHTML = fail;
+        const msList = document.getElementById('membershipList');
+        if (msList) msList.innerHTML = fail;
+        document.getElementById('dmKpiPaid').textContent  = '-';
+        document.getElementById('dmPaidMeta').textContent = '-';
+        showDetailLoadError(e, () => { hideDetailLoadError(); loadMembershipList(); });
+        return;
+    }
+    if (seq !== detailSeq) return;
     detailMembershipCache = json.data || [];
+    detailMembershipLoaded = true;
     renderMembershipList(detailMembershipCache);
     renderDetailStats(detailMembershipCache);
     renderProdCards();
@@ -1583,6 +1711,7 @@ const regTypeColor = { NEW: 'var(--accent)', RE: 'var(--success)', RE_INFLOW: 'v
 
 let prodSubTab = 'active';
 let detailMembershipCache = [];
+let detailMembershipLoaded = false;   // 이용권 응답 전에는 '없습니다' 대신 '불러오는 중'
 
 function toggleDmMenu(ev, id) {
     ev.stopPropagation();
@@ -1645,6 +1774,12 @@ function renderDetailHeader(m) {
 
 /** 이용권 합계로 결제/방문 지표 채우기 */
 function renderDetailStats(list) {
+    // 이력이 없으면 0원이 아니라 '이력 없음' — 실제 0원 결제와 구별한다(웹 01 2쪽 02)
+    if (!list.length) {
+        document.getElementById('dmKpiPaid').textContent  = '이력 없음';
+        document.getElementById('dmPaidMeta').textContent = '결제 이력 없음';
+        return;
+    }
     const paid  = list.reduce((sum, r) => sum + (r.paidAmount || 0), 0);
     const count = new Set(list.map(r => r.packageId != null ? 'p' + r.packageId : 's' + r.id)).size;
     document.getElementById('dmKpiPaid').textContent  = paid.toLocaleString() + '원';
@@ -1654,6 +1789,7 @@ function renderDetailStats(list) {
 /** 상품 탭 카드 — 이용중/지난 상품 */
 function renderProdCards() {
     const el = document.getElementById('dmProdList');
+    if (!detailMembershipLoaded) return;   // 로딩/실패 문구는 resetDetailView·loadMembershipList가 그린다
     const today = new Date().toISOString().slice(0, 10);
 
     // 상품 구매 단위(packageId)로 묶는다 — 기존 이용권 목록과 동일한 그룹핑 규칙
@@ -1832,8 +1968,10 @@ function renderMembershipList(list) {
 }
 
 async function refreshDetailMemberData() {
+    const seq = detailSeq;
     const res = await fetch(`/api/members/${detailMemberId}`);
     const json = await res.json();
+    if (seq !== detailSeq) return;
     detailMemberData = json.data;
     renderPtSessionInfo();
 }
@@ -2007,8 +2145,10 @@ async function refreshTicketCounts() {
     document.getElementById('tDescription').value = '';
     ticketSign = 1;
     setTicketAmount(1);
+    const seq = detailSeq;
     const res = await fetch(`/api/members/${detailMemberId}/tickets`);
     const json = await res.json();
+    if (seq !== detailSeq) return;
     const tickets = json.data || [];
     const op = tickets.find(t => t.ticketType === 'ONE_POINT');
     const fb = tickets.find(t => t.ticketType === 'FEEDBACK');
@@ -2088,8 +2228,10 @@ async function saveAssignedTrainer() {
 
 // ── 메모 ─────────────────────────────────────────────────────
 async function loadNotes() {
+    const seq = detailSeq;
     const res  = await fetch(`/api/members/${detailMemberId}/notes`);
     const json = await res.json();
+    if (seq !== detailSeq) return;
     const list = document.getElementById('crmNoteList');
     if (!json.success || !json.data.length) {
         list.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:12px 0">등록된 메모가 없습니다.</div>';
@@ -2111,8 +2253,10 @@ async function addNote() {
 }
 
 async function loadMemberMessages() {
+    const seq = detailSeq;
     const res  = await fetch(`/api/members/${detailMemberId}/messages`);
     const json = await res.json();
+    if (seq !== detailSeq) return;
     const list = document.getElementById('crmMsgList');
     if (!json.success || !json.data.length) {
         list.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:12px 0">주고받은 쪽지가 없습니다.</div>';
