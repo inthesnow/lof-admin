@@ -27,19 +27,19 @@
 
     <!-- 상품 요약 카드 (7개: 구독권 3종 + 이용권 4종) -->
     <div class="product-cards-row" id="productCardsRow">
-        <div class="product-card sub-card disabled-card">
+        <div class="product-card sub-card tier-light disabled-card">
             <div class="product-card-label">라이트핏</div>
             <div class="product-card-val" id="cntLightFit">-</div>
             <div class="product-card-unit">명 보유</div>
             <button class="btn btn-primary product-card-btn" disabled title="PG 연동 준비 중입니다.">준비중</button>
         </div>
-        <div class="product-card sub-card disabled-card">
+        <div class="product-card sub-card tier-regular disabled-card">
             <div class="product-card-label">레귤러핏</div>
             <div class="product-card-val" id="cntRegularFit">-</div>
             <div class="product-card-unit">명 보유</div>
             <button class="btn btn-primary product-card-btn" disabled title="PG 연동 준비 중입니다.">준비중</button>
         </div>
-        <div class="product-card sub-card disabled-card">
+        <div class="product-card sub-card tier-intensive disabled-card">
             <div class="product-card-label">인텐시브핏</div>
             <div class="product-card-val" id="cntIntensiveFit">-</div>
             <div class="product-card-unit">명 보유</div>
@@ -308,6 +308,13 @@
 .product-card-unit { font-size: 11px; color: var(--text-muted); }
 .product-card-btn { margin-top: 10px; padding: 5px 16px; font-size: 12px; }
 .sub-card .product-card-val { color: var(--accent); }
+/* 구독권 현황 카드 — 등급 색(안건 W06) */
+.sub-card.tier-light     { border-top: 3px solid var(--tier-light); }
+.sub-card.tier-regular   { border-top: 3px solid var(--tier-regular); }
+.sub-card.tier-intensive { border-top: 3px solid var(--tier-intensive); }
+.sub-card.tier-light     .product-card-val { color: var(--tier-light); }
+.sub-card.tier-regular   .product-card-val { color: var(--tier-regular); }
+.sub-card.tier-intensive .product-card-val { color: var(--tier-intensive); }
 .ticket-card .product-card-val { color: var(--success); }
 .page-tab {
     background: none; border: none; padding: 12px 20px; cursor: pointer;
@@ -355,7 +362,7 @@ let subTargetMemberId = null, subTargetMemberName = null;
 let chargeTargetMemberId = null, chargeTargetMemberName = null;
 
 const tierLabel = { BASIC: '기본', LIGHT_FIT: '라이트핏', REGULAR_FIT: '레귤러핏', INTENSIVE_FIT: '인텐시브핏' };
-const tierBadge = { BASIC: 'badge-pending', LIGHT_FIT: 'badge-active', REGULAR_FIT: 'badge-admin', INTENSIVE_FIT: 'badge-super' };
+const tierBadge = { BASIC: 'badge-tier-BASIC', LIGHT_FIT: 'badge-tier-LIGHT_FIT', REGULAR_FIT: 'badge-tier-REGULAR_FIT', INTENSIVE_FIT: 'badge-tier-INTENSIVE_FIT' };
 const ticketTypeLabel = { ONE_POINT: '원포인트카드', FEEDBACK: '피드백티켓', PHOTO: '사진피드백', VIDEO: '영상피드백' };
 const actionTypeLabel = { USE: '사용', CHARGE: '지급', EXPIRE: '만료', GIFT: '선물' };
 const actionTypeBadge = { USE: 'badge-pending', CHARGE: 'badge-active', EXPIRE: 'badge-expired', GIFT: 'badge-super' };
@@ -525,7 +532,7 @@ function renderSubTable(members, total) {
         <tr>
             <td style="font-weight:500">${escHtml(m.name || m.id)}</td>
             <td>${formatPhone(m.phone) || '-'}</td>
-            <td><span class="badge ${tierBadge[m.tier] || 'badge-pending'}">${tierLabel[m.tier] || m.tier || '-'}</span></td>
+            <td><span class="badge ${tierBadge[m.tier] || 'badge-tier-BASIC'}">${tierLabel[m.tier] || m.tier || '-'}</span></td>
             <td>${subValidityBadge(m)}</td>
             <td style="display:flex;gap:6px">
                 <button class="btn btn-primary" style="padding:5px 10px;font-size:12px" disabled title="PG 연동 준비 중입니다.">준비중</button>

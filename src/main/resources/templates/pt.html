@@ -178,7 +178,7 @@ function renderTable(items, total) {
         return `<tr>
             <td>${m.memberName || m.memberId}</td>
             <td>${formatPhone(m.memberPhone) || '-'}</td>
-            <td><span class="badge badge-pending" style="font-size:11px">${tierLabel[m.tier] || m.tier || '-'}</span></td>
+            <td><span class="badge badge-tier-${m.tier || 'BASIC'}" style="font-size:11px">${tierLabel[m.tier] || m.tier || '-'}</span></td>
             <td>${m.trainerName || '<span style="color:var(--text-muted)">미배정</span>'}</td>
             <td>
                 <span class="remaining-badge ${cls}">${rem}회</span>

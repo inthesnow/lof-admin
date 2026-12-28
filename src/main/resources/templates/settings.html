@@ -141,8 +141,8 @@
         .hours-table { width: 100%; border-collapse: collapse; }
         .hours-table th {
             text-align: left;
-            font-size: 10px; font-weight: 600; text-transform: uppercase;
-            letter-spacing: 0.6px; color: var(--text-muted);
+            font-size: 12px; font-weight: 700; text-transform: none;
+            letter-spacing: 0; color: var(--text-secondary);
             padding: 0 8px 10px;
         }
         .hours-table th:first-child { padding-left: 0; }
@@ -158,28 +158,28 @@
             font-size: 13px; font-weight: 600; color: var(--text-primary);
             width: 32px;
         }
-        .day-label.weekend { color: var(--warning); }
+        .day-label.weekend { color: var(--text-primary); }   /* 시안 88: 토요일은 기본색, 일요일만 빨강 */
         .day-label.sunday  { color: var(--error); }
 
         .time-input {
-            background: var(--surface-up);
-            border: 1px solid var(--border);
+            background: var(--surface);
+            border: 1px solid var(--input-border, var(--border));
             border-radius: 7px;
             color: var(--text-primary);
-            font-size: 13px;
+            font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
             padding: 7px 10px;
             outline: none;
-            width: 100px;
+            width: 136px;              /* 한국어 로캘은 '오전 06:00'으로 그려져 100px에서 분 자리가 잘렸다 */
             transition: border-color 0.15s;
             cursor: pointer;
         }
         .time-input:focus { border-color: var(--accent); }
-        .time-input:disabled { opacity: 0.3; cursor: not-allowed; }
+        .time-input:disabled { background: var(--surface-up); color: var(--text-muted); cursor: not-allowed; }
 
         .time-sep { color: var(--text-muted); font-size: 13px; padding: 0 4px; }
 
-        .closed-row td { opacity: 0.4; }
-        .closed-row .closed-cell { opacity: 1; }
+        /* 휴무 줄은 흐리게 지우지 않고 입력칸만 회색으로 — 요일·휴무 체크가 또렷해야 한다(안건 W09) */
+        .closed-row .day-label:not(.sunday) { color: var(--text-secondary); }
 
         /* Checkbox for closed */
         .check-closed {

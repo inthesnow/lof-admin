@@ -1448,7 +1448,7 @@ async function openDashboard(id, name) {
             <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px">
                 <span>${m.name || '-'}</span>
                 <span style="color:var(--text-muted)">${formatPhone(m.phone) || ''}</span>
-                <span class="badge badge-pending" style="font-size:11px">${tierLabel[m.tier] || m.tier || '-'}</span>
+                <span class="badge badge-tier-${m.tier || 'BASIC'}" style="font-size:11px">${tierLabel[m.tier] || m.tier || '-'}</span>
             </div>`).join('')}
         </div>`;
 }
@@ -1477,7 +1477,7 @@ async function loadTrainerMessages() {
     }
     list.innerHTML = items.map(m => {
         const clickable = m.recordId ? ` style="cursor:pointer" onclick="openFeedbackDetail('${dashboardTrainerId}', ${m.recordId})" title="클릭하면 트레이너가 작성한 피드백 내용을 볼 수 있습니다"` : '';
-        const badge = m.recordId ? ' <span class="badge badge-pending" style="font-size:10px;padding:1px 6px">피드백 보기</span>' : '';
+        const badge = m.recordId ? ' <span class="badge badge-pending" style="font-size:11px;padding:1px 6px">피드백 보기</span>' : '';
         return `
         <div${clickable} style="padding:8px 0;border-bottom:1px solid var(--border);font-size:12px">
             <div style="display:flex;justify-content:space-between;color:var(--text-muted);margin-bottom:2px">

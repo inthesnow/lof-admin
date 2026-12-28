@@ -110,12 +110,74 @@
             border-top:1px solid var(--border); border-bottom:1px solid var(--border);
             margin:14px 0; font-size:12px; color:var(--text-secondary);
         }
+        .dm-meta span { font-weight:500; font-variant-numeric:tabular-nums; }      /* 웹 04 T008 12/500 */
+        .dm-meta b { font-weight:700; color:#273C57; }                                /* T009 12/700 */
         /* KPI 3칸 */
         .dm-kpis { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:18px; }
         .dm-kpi { border:1px solid var(--border); border-radius:10px; padding:12px 14px; background:var(--surface); }
         .dm-kpi-label { font-size:12px; color:var(--text-secondary); margin-bottom:6px; }
         .dm-kpi-value { font-size:20px; font-weight:700; color:var(--text-primary); }
         .dm-kpi-note  { font-size:11px; color:var(--text-muted); margin-left:6px; font-weight:400; }
+        /* 총 결제 금액만 파란 면 — 누적 결제와 지난 상품 납부액을 구분해 먼저 읽히게(안건 W01, 웹 04 T011 24/800) */
+        .dm-kpi.primary { background:var(--accent); border-color:var(--accent); }
+        .dm-kpi.primary .dm-kpi-label { color:#DCE7FF; font-weight:700; }
+        .dm-kpi.primary .dm-kpi-value { color:#FFFFFF; font-size:24px; font-weight:800; letter-spacing:-0.5px; }
+        .dm-kpi .unit { font-size:14px; font-weight:700; margin-left:2px; }
+
+        /* ── 상품 탭 표(안건 W01·W03, 결정 1: 패키지는 한 줄, 누르면 구성품·관리 펼침) ── */
+        .prod-table { width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--border); border-radius:10px; overflow:hidden; font-variant-numeric:tabular-nums; }
+        .prod-table th { background:var(--surface-up); color:var(--text-secondary); font-size:12px; font-weight:600; text-align:left; padding:10px 12px; border-bottom:1px solid var(--border); white-space:nowrap; }
+        .prod-table td { padding:12px; border-bottom:1px solid var(--border); font-size:13px; color:var(--text-primary); vertical-align:middle; }
+        .prod-table tr:last-child td { border-bottom:none; }
+        .prod-table th.r, .prod-table td.r { text-align:right; }
+        .prod-table th.hl, .prod-table td.hl { background:#EEF4FF; }
+        .prod-table tr.prod-row { cursor:pointer; }
+        .prod-table tr.prod-row:hover td { background:#F7FAFF; }
+        .prod-table tr.prod-row:hover td.hl { background:#E6EFFF; }
+        .prod-name { font-weight:700; }
+        .prod-name .dm-prod-tag { margin-left:6px; vertical-align:1px; }
+        .prod-name .chev { display:inline-block; margin-left:4px; color:var(--text-muted); font-size:11px; transition:transform .15s; }
+        tr.prod-row.open .prod-name .chev { transform:rotate(90deg); }
+        .prod-start { font-size:13.5px; font-weight:600; white-space:nowrap; }      /* 시작일 13.5/600(W03) */
+        .prod-end { font-size:13.5px; font-weight:800; color:#124BB5; white-space:nowrap; }  /* 만료일 13.5/800(W03) */
+        .prod-end .dday { display:block; font-size:11px; font-weight:600; color:var(--text-muted); }
+        .prod-amt { font-size:16px; font-weight:800; white-space:nowrap; }         /* 이용중 상품 금액 16/800(W03) */
+        .prod-amt.past { font-size:17px; color:#101F3C; }                          /* 지난 상품 납부액 17/800(W01) */
+        .prod-amt .unit { font-size:12px; font-weight:700; margin-left:1px; }
+        .prod-sub { display:block; font-size:12px; font-weight:600; margin-top:2px; white-space:nowrap; }  /* 할인 12/600(T026) */
+        .prod-sub.disc { color:#17684F; }                                          /* 할인액 12/600(W01) */
+        .prod-sub.unpaid { color:#B54708; }
+        .prod-pay { color:var(--text-secondary); white-space:nowrap; }
+        .prod-detail td { background:var(--surface-up); padding:10px 12px 12px; }
+        .prod-detail .dm-prod-row { line-height:1.8; }
+        .prod-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+        .prod-actions .btn { font-size:12px; padding:5px 10px; }
+        .prod-sum { display:flex; justify-content:space-between; align-items:baseline; margin:0 2px 8px; font-size:13px; color:var(--text-secondary); }
+        .prod-sum b { color:var(--text-primary); font-weight:800; }
+
+        /* ── 금액 입력 구분(안건 W02) — 자동 금액 회색 · 할인 청록 · 납부액 파랑 16/800 · 일부 납부는 주황 ── */
+        .ms-sec-title { display:flex; align-items:center; gap:10px; font-size:15px; font-weight:800; color:var(--text-primary); margin-bottom:12px; }
+        .ms-sec-title::after { content:''; flex:1; height:1px; background:var(--border); }
+        .req { color:#D92D20; }
+        .form-input.amt-auto:disabled { color:#4F6077; font-weight:600; font-size:15px; }   /* 자동 금액 15/600(W02) */
+        .form-input.amt-discount { color:#086855; font-weight:700; font-size:15px; }        /* 할인 15/700(W02) */
+        .form-input.amt-discount.on { border-color:#9FD5C5; background:#F1FAF7; }
+        .form-input.amt-paid { color:#1149BB; font-weight:800; font-size:16px; border-color:#B9CCF2; background:#F3F7FF; }
+        .form-input.amt-paid.partial { color:#B54708; border-color:#F2B66D; background:#FFF8EC; }
+        .unpaid-hint { font-weight:700; color:#B54708; background:#FFF1DC; padding:0 3px; border-radius:3px; }
+        .unpaid-note { display:none; margin-top:5px; font-size:12px; font-weight:600; color:#B54708; line-height:1.5; }
+        .unpaid-note.show { display:block; }
+        .pt-transfer-box { background:#FFF8EC; border:1px solid #F5D9A8; border-radius:10px; padding:14px 16px; }
+        .pt-transfer-box .ms-sec-title { color:#7A4A06; }
+        .pt-transfer-box .ms-sec-title::after { background:#F0D3A0; }
+        .pt-transfer-box p { font-size:13px; color:#7A4A06; margin-bottom:12px; }
+        /* 양도 창 총량 — 수신자를 고르기 전에 넘어갈 횟수부터 읽히게(W04) */
+        .pt-transfer-total { display:flex; justify-content:space-between; align-items:baseline; gap:8px; background:#FFF8EC; border:1px solid #F5D9A8;
+                             border-radius:10px; padding:10px 14px; margin-bottom:14px; color:#7A4A06; font-size:13px; font-weight:600; }
+        .pt-transfer-total b { font-size:18px; font-weight:800; color:#8D4C09; }
+        .pt-transfer-total .sub { display:block; font-size:12px; font-weight:500; margin-top:2px; }
+        .pt-count-buy { color:var(--accent-text); font-weight:800; }
+        .pt-count-svc { color:#087863; font-weight:800; }
 
         /* 상품 카드 */
         .dm-subtabs { display:flex; gap:14px; margin-bottom:12px; }
@@ -155,7 +217,7 @@
         .crm-msg-bubble { max-width: 75%; padding: 9px 12px; border-radius: 12px; font-size: 13px; line-height: 1.5; }
         .crm-msg-row.mine .crm-msg-bubble { background: var(--accent); color: #fff; border-bottom-right-radius: 3px; }
         .crm-msg-row.theirs .crm-msg-bubble { background: var(--surface-up); border-bottom-left-radius: 3px; }
-        .crm-msg-meta { font-size: 10px; color: var(--text-muted); margin-top: 3px; }
+        .crm-msg-meta { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
         .crm-msg-row.mine .crm-msg-meta { text-align: right; }
         .badge-muted { background: rgba(139,148,158,.12); color: var(--text-muted); }
         .badge-frozen { background: rgba(210,153,34,.15); color: var(--warning); }
@@ -454,7 +516,7 @@
 
             <!-- KPI 3칸 -->
             <div class="dm-kpis">
-                <div class="dm-kpi">
+                <div class="dm-kpi primary">
                     <div class="dm-kpi-label">총 결제 금액</div>
                     <div class="dm-kpi-value" id="dmKpiPaid">-</div>
                 </div>
@@ -545,29 +607,30 @@
             <!-- 이용권 -->
             <div class="detail-pane" id="dpane-ms" style="display:none">
                 <div>
-                    <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:.5px">상품구매</div>
+                    <div class="ms-sec-title">상품구매</div>
                     <div class="form-grid">
                         <div class="form-group full">
-                            <label class="form-label">상품 *</label>
+                            <label class="form-label">상품 <span class="req">*</span></label>
                             <select class="form-select" id="msProduct" onchange="onMsProductChange()">
                                 <option value="">상품을 선택하세요</option>
                             </select>
                         </div>
                         <div class="form-group">
                             <label class="form-label">금액 <span style="color:var(--text-muted);font-size:11px">(선택 시 자동)</span></label>
-                            <div class="input-won"><input type="number" class="form-input" id="msPrice" placeholder="0" min="0" readonly disabled></div>
+                            <div class="input-won"><input type="number" class="form-input amt-auto" id="msPrice" placeholder="0" min="0" readonly disabled></div>
                         </div>
                         <div class="form-group">
                             <label class="form-label">할인금액</label>
-                            <input type="number" class="form-input" id="msDiscount" placeholder="0" min="0" value="0"
-                                   onchange="syncMsPaidAmount()">
+                            <input type="number" class="form-input amt-discount" id="msDiscount" placeholder="0" min="0" value="0"
+                                   onchange="syncMsPaidAmount()" oninput="updateAmountState('ms')">
                         </div>
                         <div class="form-group">
-                            <label class="form-label">납부액 * <span style="color:var(--text-muted);font-size:11px">(할인 후 금액보다 적으면 미납금으로 표시)</span></label>
-                            <div class="input-won"><input type="number" class="form-input" id="msPaidAmount" placeholder="0" min="0"></div>
+                            <label class="form-label">납부액 <span class="req">*</span> <span style="color:var(--text-muted);font-size:12px">(할인 후 금액보다 적으면 <span class="unpaid-hint">미납금으로 표시</span>)</span></label>
+                            <div class="input-won"><input type="number" class="form-input amt-paid" id="msPaidAmount" placeholder="0" min="0" oninput="updateAmountState('ms')"></div>
+                            <div class="unpaid-note" id="msUnpaidNote"></div>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">시작일 *</label>
+                            <label class="form-label">시작일 <span class="req">*</span></label>
                             <input type="date" class="form-input" id="msStart">
                         </div>
                         <div class="form-group" id="msLockerGroup" style="display:none">
@@ -582,7 +645,7 @@
                             </div>
                         </div>
                         <div class="form-group full">
-                            <span style="color:var(--text-muted);font-size:11px">구성(이용권/PT/락커/운동복)별로 각자의 기간에 따라 만료일이 자동 계산되어, 구성 수만큼 이용권이 각각 등록됩니다.</span>
+                            <span style="color:var(--text-secondary);font-size:12px">구성(이용권/PT/락커/운동복)별로 각자의 기간에 따라 <b style="color:var(--accent-text)">만료일이 자동 계산</b>되어, 구성 수만큼 이용권이 각각 등록됩니다.</span>
                         </div>
                         <div class="form-group full">
                             <label class="form-label">메모</label>
@@ -593,19 +656,20 @@
                         <button class="btn btn-primary" id="msSubmitBtn" onclick="addMembership()">상품구매</button>
                     </div>
                 </div>
-                <div style="border-top:1px solid var(--border);padding-top:16px;margin-top:20px">
-                    <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">PT 양도</div>
-                    <div style="font-size:12px;color:var(--text-muted);margin-bottom:12px">PT는 특정 구매건이 아니라 이 회원의 PT 잔여 전체(구매+서비스)를 다른 회원에게 넘깁니다.</div>
+                <!-- PT 양도 — 특정 구매건이 아니라 잔여 전체가 넘어간다는 점을 강조(안건 W04, 웹 02 05번) -->
+                <div class="pt-transfer-box" style="margin-top:20px">
+                    <div class="ms-sec-title">PT 양도</div>
+                    <p>PT는 특정 구매건이 아니라 이 회원의 <b>PT 잔여 전체(구매+서비스)</b>를 다른 회원에게 넘깁니다.</p>
                     <button class="btn btn-secondary" onclick="openTransferModal(null, 'PT')">다른 회원에게 PT 양도</button>
                 </div>
                 <div style="border-top:1px solid var(--border);padding-top:16px;margin-top:20px">
-                    <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px">개별 상품 부여</div>
+                    <div class="ms-sec-title">개별 상품 부여</div>
                     <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px">
-                        구매 PT <b id="msPurchasedPt">-</b>회 · 서비스 PT <b id="msServicePt">-</b>회
+                        구매 PT <b class="pt-count-buy" id="msPurchasedPt">-</b>회 · 서비스 PT <b class="pt-count-svc" id="msServicePt">-</b>회
                     </div>
                     <div class="form-grid">
                         <div class="form-group full">
-                            <label class="form-label">종류 *</label>
+                            <label class="form-label">종류 <span class="req">*</span></label>
                             <select class="form-select" id="indivType" onchange="onIndivTypeChange()">
                                 <option value="MEMBERSHIP">이용권</option>
                                 <option value="PT">PT</option>
@@ -633,19 +697,20 @@
                         </div>
                         <div class="form-group" id="indivPriceGroup">
                             <label class="form-label">금액</label>
-                            <div class="input-won"><input type="number" class="form-input" id="indivPrice" placeholder="0" min="0" value="0"></div>
+                            <div class="input-won"><input type="number" class="form-input" id="indivPrice" placeholder="0" min="0" value="0" oninput="updateAmountState('indiv')"></div>
                         </div>
                         <div class="form-group" id="indivDiscountGroup">
                             <label class="form-label">할인금액</label>
-                            <input type="number" class="form-input" id="indivDiscount" placeholder="0" min="0" value="0"
+                            <input type="number" class="form-input amt-discount" id="indivDiscount" placeholder="0" min="0" value="0" oninput="updateAmountState('indiv')"
                                    onchange="syncIndivPaidAmount()">
                         </div>
                         <div class="form-group" id="indivPaidGroup">
-                            <label class="form-label">납부액 *</label>
-                            <input type="number" class="form-input" id="indivPaidAmount" placeholder="0" min="0" value="0">
+                            <label class="form-label">납부액 <span class="req">*</span></label>
+                            <input type="number" class="form-input amt-paid" id="indivPaidAmount" placeholder="0" min="0" value="0" oninput="updateAmountState('indiv')">
+                            <div class="unpaid-note" id="indivUnpaidNote"></div>
                         </div>
                         <div class="form-group" id="indivStartGroup">
-                            <label class="form-label">시작일 *</label>
+                            <label class="form-label">시작일 <span class="req">*</span></label>
                             <input type="date" class="form-input" id="indivStart">
                         </div>
                         <div class="form-group" id="indivPaymentGroup">
@@ -771,6 +836,7 @@
         </div>
         <div class="modal-body">
             <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px" id="transferModalDesc"></div>
+            <div class="pt-transfer-total" id="transferPtTotal" style="display:none"></div>
             <div class="form-group">
                 <label class="form-label">양도받을 회원 검색</label>
                 <div style="display:flex;gap:6px">
@@ -1525,6 +1591,24 @@ function syncMsPaidAmount() {
     const price    = parseInt(document.getElementById('msPrice').value) || 0;
     const discount = parseInt(document.getElementById('msDiscount').value) || 0;
     document.getElementById('msPaidAmount').value = Math.max(price - discount, 0);
+    updateAmountState('ms');
+}
+
+/** 할인·일부 납부를 색과 안내로 구분한다(안건 W02). 계산·저장 값은 건드리지 않는다. prefix: 'ms' | 'indiv' */
+function updateAmountState(prefix) {
+    const num = id => parseInt(document.getElementById(id)?.value) || 0;
+    const price = num(prefix + 'Price'), discount = num(prefix + 'Discount'), paid = num(prefix + 'PaidAmount');
+    const due = Math.max(price - discount, 0);
+    document.getElementById(prefix + 'Discount')?.classList.toggle('on', discount > 0);
+    const paidEl = document.getElementById(prefix + 'PaidAmount');
+    const note = document.getElementById(prefix + 'UnpaidNote');
+    const unpaid = due - paid;
+    const partial = price > 0 && unpaid > 0;
+    paidEl?.classList.toggle('partial', partial);
+    if (note) {
+        note.textContent = partial ? `할인 후 ${due.toLocaleString()}원 중 ${paid.toLocaleString()}원 납부 — 미납 ${unpaid.toLocaleString()}원으로 표시됩니다.` : '';
+        note.classList.toggle('show', partial);
+    }
 }
 
 let paymentMethodCatalog = [];
@@ -1609,6 +1693,8 @@ async function loadMembershipForm() {
     document.getElementById('indivMemo').value = '';
     onIndivTypeChange();
     renderPtSessionInfo();
+    updateAmountState('ms');
+    updateAmountState('indiv');
 }
 
 function renderPtSessionInfo() {
@@ -1635,6 +1721,7 @@ function syncIndivPaidAmount() {
     const price    = parseInt(document.getElementById('indivPrice').value) || 0;
     const discount = parseInt(document.getElementById('indivDiscount').value) || 0;
     document.getElementById('indivPaidAmount').value = Math.max(price - discount, 0);
+    updateAmountState('indiv');
 }
 
 async function grantIndividualProduct() {
@@ -1783,17 +1870,20 @@ function renderDetailStats(list) {
     }
     const paid  = list.reduce((sum, r) => sum + (r.paidAmount || 0), 0);
     const count = new Set(list.map(r => r.packageId != null ? 'p' + r.packageId : 's' + r.id)).size;
-    document.getElementById('dmKpiPaid').textContent  = paid.toLocaleString() + '원';
+    document.getElementById('dmKpiPaid').innerHTML    = `${paid.toLocaleString()}<span class="unit">원</span>`;
     document.getElementById('dmPaidMeta').textContent = `${paid.toLocaleString()}원 (결제 건수: ${count}건)`;
 }
 
-/** 상품 탭 카드 — 이용중/지난 상품 */
+/** 상품 탭 표 — 이용중/지난 상품(안건 W01·W03, 결정 1)
+ *  상품 구매 단위(packageId)로 묶어 한 줄로 보이고, 줄을 누르면 구성품별 기간과 관리 버튼이 펼쳐진다.
+ *  금액은 묶음의 합 — 패키지는 대표 행 하나에만 금액이 실려 있다(MyBatisMemberService.addMembership). */
+let prodOpenKey = null;
 function renderProdCards() {
     const el = document.getElementById('dmProdList');
     if (!detailMembershipLoaded) return;   // 로딩/실패 문구는 resetDetailView·loadMembershipList가 그린다
     const today = kstDate();
+    const won = n => `${(n || 0).toLocaleString()}<span class="unit">원</span>`;
 
-    // 상품 구매 단위(packageId)로 묶는다 — 기존 이용권 목록과 동일한 그룹핑 규칙
     const groups = new Map();
     detailMembershipCache.forEach(ms => {
         const key = ms.packageId != null ? ('pkg_' + ms.packageId) : ('single_' + ms.id);
@@ -1801,66 +1891,97 @@ function renderProdCards() {
         groups.get(key).push(ms);
     });
 
-    const cards = Array.from(groups.values()).filter(rows => {
-        // 구성요소 중 하나라도 유효하면 '이용중'
-        const alive = rows.some(r => r.status !== 'TRANSFERRED' && r.endDate && r.endDate >= today);
-        return prodSubTab === 'active' ? alive : !alive;
-    });
+    const items = Array.from(groups.entries()).map(([key, rows]) => {
+        const first = rows[0];
+        const live = rows.filter(r => r.status !== 'TRANSFERRED');
+        const alive = live.some(r => r.endDate && r.endDate >= today);
+        const sum = f => rows.reduce((a, r) => a + (r[f] || 0), 0);
+        const price = sum('price'), discount = sum('discountAmount'), paid = sum('paidAmount');
+        // 만료일은 기간제 구성품 기준 — PT는 횟수제라 10년 뒤 날짜가 들어 있어 대표 만료일에서 뺀다(3-1-23과 같은 이유)
+        const timed = live.filter(r => r.type !== 'PT' && r.endDate);
+        const endDate = timed.length ? timed.map(r => r.endDate).sort().pop() : null;
+        const startDate = rows.map(r => r.startDate).filter(Boolean).sort()[0] || null;
+        const onlyPt = live.length > 0 && live.every(r => r.type === 'PT');
+        const created = (rows.map(r => r.createdAt).filter(Boolean).sort()[0] || '').slice(0, 10) || startDate;
+        return { key, rows, first, alive, price, discount, paid, endDate, startDate, onlyPt, created,
+                 payMethod: (rows.find(r => r.paymentMethod) || {}).paymentMethod || '-',
+                 name: first.packageName || first.productName || componentLabel[first.type] || first.type,
+                 regType: (rows.find(r => r.regType) || {}).regType };
+    }).filter(it => prodSubTab === 'active' ? it.alive : !it.alive);
 
-    if (!cards.length) {
+    if (!items.length) {
         el.innerHTML = `<div style="color:var(--text-muted);font-size:13px;padding:14px 0">${
             prodSubTab === 'active' ? '이용중인 상품이 없습니다.' : '지난 상품이 없습니다.'}</div>`;
         return;
     }
 
-    el.innerHTML = cards.map(rows => {
-        const first = rows[0];
-        const productName = first.packageName || first.productName || componentLabel[first.type] || first.type;
-        const alive = rows.some(r => r.status !== 'TRANSFERRED' && r.endDate && r.endDate >= today);
-        const regType = (rows.find(r => r.regType) || {}).regType;
-        const tag = regType ? `<span class="dm-prod-tag">${regTypeLabel[regType] || regType}</span>` : '';
+    const amountCell = (it, past) => {
+        const unpaid = Math.max(it.price - it.discount - it.paid, 0);
+        return `<span class="prod-amt${past ? ' past' : ''}">${won(it.paid)}</span>`
+             + (it.discount > 0 ? `<span class="prod-sub disc">할인 ${it.discount.toLocaleString()}원</span>` : '')
+             + (unpaid > 0 ? `<span class="prod-sub unpaid">미납 ${unpaid.toLocaleString()}원</span>` : '');
+    };
 
-        const lines = rows.map(ms => {
+    const detailRow = (it, cols) => {
+        const lines = it.rows.map(ms => {
             const label = componentLabel[ms.type] || ms.type;
-            const left = ms.endDate
-                ? Math.ceil((new Date(ms.endDate) - new Date()) / 86400000)
-                : null;
-            const leftStr = ms.status === 'TRANSFERRED'
-                ? '양도됨'
+            const left = ms.endDate ? Math.ceil((new Date(ms.endDate) - new Date()) / 86400000) : null;
+            const leftStr = ms.status === 'TRANSFERRED' ? '양도됨'
+                : ms.type === 'PT' ? '횟수제'
                 : (left == null ? '-' : (left >= 0 ? `잔여 ${left}일` : '만료'));
-            return `<div class="dm-prod-row">
-                        <span class="k">${escHtml(label)}</span>
-                        <span>${leftStr}</span>
-                        <span style="color:var(--text-muted)">(${ms.startDate || '-'} ~ ${ms.endDate || '-'})</span>
-                    </div>`;
+            const period = ms.type === 'PT' ? (ms.startDate || '-') + ' ~' : `${ms.startDate || '-'} ~ ${ms.endDate || '-'}`;
+            return `<div class="dm-prod-row"><span class="k">${escHtml(label)}</span><span>${leftStr}</span>
+                    <span style="color:var(--text-muted)">(${period})</span></div>`;
         }).join('');
-
-        const menuId = 'dmProdMenu_' + (first.packageId != null ? 'p' + first.packageId : 's' + first.id);
-        const firstAdjustable = rows.find(r => r.status !== 'TRANSFERRED') || first;
+        const first = it.first;
+        const adjustable = it.rows.find(r => r.status !== 'TRANSFERRED') || first;
         const removeAll = first.packageId != null
-            ? `deleteEntireProduct(${first.packageId}, '${escHtml(productName).replace(/'/g, '')}')`
+            ? `deleteEntireProduct(${first.packageId}, '${escHtml(it.name).replace(/'/g, '')}')`
             : `deleteMembership(${first.id})`;
-        const transferable = rows.find(r => r.type !== 'PT' && r.status !== 'TRANSFERRED');
+        const transferable = it.rows.find(r => r.type !== 'PT' && r.status !== 'TRANSFERRED');
+        return `<tr class="prod-detail"><td colspan="${cols}">${lines}
+            <div class="prod-actions">
+                <button class="btn btn-secondary" onclick="promptAdjustPeriod(${adjustable.id}, 1)">기간 연장</button>
+                <button class="btn btn-secondary" onclick="promptAdjustPeriod(${adjustable.id}, -1)">기간 단축</button>
+                ${transferable ? `<button class="btn btn-secondary" onclick="openTransferModal(${transferable.id}, '${escHtml(componentLabel[transferable.type] || transferable.type)}')">회원권 양도</button>` : ''}
+                <button class="btn btn-secondary" style="color:var(--error)" onclick="${removeAll}">상품 회수</button>
+            </div></td></tr>`;
+    };
 
-        return `
-        <div class="dm-prod">
-            <div class="dm-kebab" style="position:absolute;right:10px;top:10px">
-                <button class="dm-kebab-btn" onclick="toggleDmMenu(event,'${menuId}')">⋮</button>
-                <div class="dm-menu" id="${menuId}">
-                    <button onclick="promptAdjustPeriod(${firstAdjustable.id}, 1)">기간 연장</button>
-                    <button onclick="promptAdjustPeriod(${firstAdjustable.id}, -1)">기간 단축</button>
-                    ${transferable ? `<button onclick="openTransferModal(${transferable.id}, '${escHtml(componentLabel[transferable.type] || transferable.type)}')">회원권 양도</button>` : ''}
-                    <button class="danger" onclick="${removeAll}">상품 회수</button>
-                </div>
-            </div>
-            <div class="dm-prod-head">
-                <span class="dm-prod-dot${alive ? '' : ' off'}"></span>
-                <span class="dm-prod-name">${escHtml(productName)}</span>
-                ${tag}
-            </div>
-            ${lines}
-        </div>`;
-    }).join('');
+    const nameCell = it => `<span class="prod-name">${escHtml(it.name)}${
+        it.regType ? `<span class="dm-prod-tag">${regTypeLabel[it.regType] || it.regType}</span>` : ''}<span class="chev">▶</span></span>`;
+
+    let html;
+    if (prodSubTab === 'active') {
+        const ptLeft = (detailMemberData?.ptSessionsLeft || 0) + (detailMemberData?.servicePtSessionsLeft || 0);
+        html = `<table class="prod-table"><thead><tr><th>상품명</th><th>시작일</th><th class="hl">만료일</th><th class="r">금액</th></tr></thead><tbody>`
+            + items.map(it => {
+                const d = it.endDate ? Math.ceil((new Date(it.endDate) - new Date()) / 86400000) : null;
+                const endCell = it.onlyPt
+                    ? `<span class="prod-end">잔여 ${ptLeft}회<span class="dday">횟수제</span></span>`
+                    : (it.endDate ? `<span class="prod-end">${it.endDate}<span class="dday">D-${Math.max(d, 0)}</span></span>` : '-');
+                const open = prodOpenKey === it.key;
+                return `<tr class="prod-row${open ? ' open' : ''}" onclick="toggleProdRow('${it.key}')">
+                    <td>${nameCell(it)}</td><td><span class="prod-start">${it.startDate || '-'}</span></td><td class="hl">${endCell}</td><td class="r">${amountCell(it, false)}</td></tr>`
+                    + (open ? detailRow(it, 4) : '');
+            }).join('') + '</tbody></table>';
+    } else {
+        const total = items.reduce((a, it) => a + it.paid, 0);
+        html = `<div class="prod-sum"><span>지난 상품 <b>${items.length}건</b></span><span>납부 합계 <b>${total.toLocaleString()}원</b></span></div>`
+            + `<table class="prod-table"><thead><tr><th>결제일</th><th>상품명</th><th>결제수단</th><th class="r">납부액</th></tr></thead><tbody>`
+            + items.sort((a, b) => (b.created || '').localeCompare(a.created || '')).map(it => {
+                const open = prodOpenKey === it.key;
+                return `<tr class="prod-row${open ? ' open' : ''}" onclick="toggleProdRow('${it.key}')">
+                    <td>${it.created || '-'}</td><td>${nameCell(it)}</td><td class="prod-pay">${escHtml(it.payMethod)}</td><td class="r">${amountCell(it, true)}</td></tr>`
+                    + (open ? detailRow(it, 4) : '');
+            }).join('') + '</tbody></table>';
+    }
+    el.innerHTML = html;
+}
+
+function toggleProdRow(key) {
+    prodOpenKey = prodOpenKey === key ? null : key;
+    renderProdCards();
 }
 
 /** ⋮ 메뉴의 기간 연장/단축 — 기존 adjustPeriod가 입력칸을 읽으므로 값을 물어서 넣어준다 */
@@ -1913,7 +2034,7 @@ function renderMembershipList(list) {
         const memoStr = first.memo ? `&nbsp;·&nbsp;${escHtml(first.memo)}` : '';
         const regType = (rows.find(r => r.regType) || {}).regType;
         const regTypeBadge = regType
-            ? `<span class="badge" style="font-size:10px;margin-left:6px;background:${regTypeColor[regType] || 'var(--surface-up)'};color:#fff">${regTypeLabel[regType] || regType}</span>`
+            ? `<span class="badge" style="font-size:11px;margin-left:6px;background:${regTypeColor[regType] || 'var(--surface-up)'};color:#fff">${regTypeLabel[regType] || regType}</span>`
             : '';
 
         const componentsHtml = rows.map(ms => {
@@ -1988,6 +2109,14 @@ function openTransferModal(membershipId, label) {
     document.getElementById('transferModalDesc').textContent = transferMode === 'PT'
         ? '이 회원의 PT 잔여(구매+서비스) 전체를 다른 회원에게 넘깁니다.'
         : `이 ${label}을(를) 다른 회원에게 넘깁니다. 원 회원의 기록은 "양도됨"으로 남고, 대상 회원에게 남은 기간 그대로 새로 등록됩니다.`;
+    const totalEl = document.getElementById('transferPtTotal');
+    if (transferMode === 'PT') {
+        const bought = detailMemberData?.ptSessionsLeft || 0, service = detailMemberData?.servicePtSessionsLeft || 0;
+        totalEl.innerHTML = `<span>양도 대상 PT 잔여<span class="sub">구매 ${bought}회 + 서비스 ${service}회</span></span><span>총 <b>${bought + service}</b>회</span>`;
+        totalEl.style.display = '';
+    } else {
+        totalEl.style.display = 'none';
+    }
     document.getElementById('transferSearchInput').value = '';
     document.getElementById('transferSearchResults').innerHTML = '';
     document.getElementById('transferModal').classList.add('open');

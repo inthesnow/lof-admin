@@ -43,9 +43,9 @@
             <thead>
             <tr>
                 <th>정산기간</th>
-                <th>총매출</th>
-                <th>환불 등 조정액</th>
-                <th>지급액</th>
+                <th class="num">총매출</th>
+                <th class="num">환불 등 조정액</th>
+                <th class="num">지급액</th>
                 <th>상태</th>
                 <th>확정일시</th>
                 <th>지급일시</th>
@@ -88,23 +88,34 @@
 .summary-card.warning .sc-val { color: var(--warning); }
 .summary-card.success .sc-val { color: var(--success); }
 .sc-val   { font-size: 24px; font-weight: 700; color: var(--accent); }
-.sc-label { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.sc-label { font-size: 14px; font-weight: 600; color: var(--text-secondary); margin-top: 2px; }   /* 요약 제목 14/600(W11) */
 
 .note-box {
     margin: 20px 24px 24px;
     padding: 16px 20px;
-    background: var(--surface-up);
+    background: var(--surface-up);       /* 화이트 화면의 면 색은 white-ui.css가 정한다 */
     border: 1px solid var(--border);
-    border-left: 3px solid var(--accent);
     border-radius: 10px;
 }
 .note-box-title {
     font-size: 12px; font-weight: 700; color: var(--text-secondary);
-    text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px;
+    margin-bottom: 8px;
 }
 .note-box ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--text-secondary); line-height: 1.9; }
 
 .badge-muted { background: rgba(139,148,158,.12); color: var(--text-muted); }
+
+/* 금액과 상태 구분(안건 W11) — 숫자는 오른쪽 정렬, 지급액만 굵게, 조정액은 0이 아닐 때만 빨강.
+   상태 배지는 점을 붙여 지급 대기(주황)와 완료(초록)가 색만이 아니라 모양으로도 묶여 보이게 한다. */
+.settle-card th.num, .settle-card td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.settle-card td.num { color: var(--text-secondary); }
+.settle-card th { font-size: 14px; font-weight: 700; }                       /* 표 머리글 14/700(W11) */
+.settle-card td.adj { font-size: 15px; font-weight: 600; }                   /* 조정액 15/600 */
+.settle-card td.final { color: var(--text-primary); font-size: 15px; font-weight: 800; }   /* 지급액 15/800 */
+.settle-card td.adj.nonzero { color: var(--error); }
+.st-badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; }   /* 상태 12.5/700 */
+.st-badge::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+.badge-pending.st-badge { background: #FFF3DF; color: #8D4C09; }
 </style>
 
 <script>
@@ -135,10 +146,10 @@ async function loadSettlement() {
         tbody.innerHTML = batches.map(b => `
             <tr>
                 <td>${b.periodStart.slice(0, 7)}</td>
-                <td>${formatWon(b.grossTotal)}</td>
-                <td style="${b.adjustmentAmount !== 0 ? 'color:var(--error)' : ''}">${b.adjustmentAmount > 0 ? '+' : ''}${formatWon(b.adjustmentAmount)}</td>
-                <td style="font-weight:600">${formatWon(b.finalAmount)}</td>
-                <td><span class="badge ${statusClass[b.status] || 'badge-muted'}">${statusLabel[b.status] || b.status}</span></td>
+                <td class="num">${formatWon(b.grossTotal)}</td>
+                <td class="num adj${b.adjustmentAmount !== 0 ? ' nonzero' : ''}">${b.adjustmentAmount > 0 ? '+' : ''}${formatWon(b.adjustmentAmount)}</td>
+                <td class="num final">${formatWon(b.finalAmount)}</td>
+                <td><span class="badge st-badge ${statusClass[b.status] || 'badge-muted'}">${statusLabel[b.status] || b.status}</span></td>
                 <td>${b.confirmedAt ? b.confirmedAt.replace('T', ' ').slice(0, 16) : '-'}</td>
                 <td>${b.paidAt ? b.paidAt.replace('T', ' ').slice(0, 16) : '-'}</td>
             </tr>

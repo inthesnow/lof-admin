@@ -299,7 +299,8 @@ function makeDonut(id, pct, color) {
 const saleTypeLabel = { MEMBERSHIP:'회원권', PT:'PT', GROUP:'그룹', LOCKER:'락커', ITEM:'물품' };
 const saleTypeBadge = { MEMBERSHIP:'badge-active', PT:'badge-admin', GROUP:'badge-super', LOCKER:'badge-pending', ITEM:'badge-muted' };
 const payLabel = { CARD:'카드', CASH:'현금', TRANSFER:'이체' };
-const tierColor = { INTENSIVE_FIT:'#8B5CF6', REGULAR_FIT:'#0969DA', LIGHT_FIT:'#1A7F37', BASIC:'#636C76' };
+// 구독권 등급 색(안건 W06) — common.css --tier-* 와 같은 값. Chart.js가 CSS 변수를 못 읽어 값으로 둔다.
+const tierColor = { INTENSIVE_FIT:'#087863', REGULAR_FIT:'#1857DF', LIGHT_FIT:'#7154BC', BASIC:'#62708A' };
 const tierLabel = { INTENSIVE_FIT:'INTENSIVE', REGULAR_FIT:'REGULAR', LIGHT_FIT:'LIGHT', BASIC:'BASIC' };
 
 /* ── 탭 전환 ── */
@@ -343,12 +344,12 @@ async function loadMemberStats() {
         const pct = total > 0 ? Math.round(active/total*100) : 0;
         document.getElementById('pctMember').textContent = pct + '%';
         document.getElementById('descMember').textContent = `${active} / ${total}명`;
-        makeDonut('donutMember', pct, '#3B82F6');
+        makeDonut('donutMember', pct, '#1857DF');
         const ptPct = total > 0 ? Math.round((data.ptCount||0)/total*100) : 0;
         document.getElementById('pctPT').textContent = ptPct + '%';
         document.getElementById('descPT').textContent = `${data.ptCount||0} / ${total}명`;
         makeDonut('donutPT', ptPct, '#8B5CF6');
-    } catch(e) { makeDonut('donutMember',70,'#3B82F6'); makeDonut('donutPT',63,'#8B5CF6'); }
+    } catch(e) { makeDonut('donutMember',70,'#1857DF'); makeDonut('donutPT',63,'#8B5CF6'); }
 }
 
 async function loadAttendStats() {
@@ -408,7 +409,7 @@ async function loadMonthlyRevenue() {
         revenueBarChart = new Chart(ctx, {
             type: 'bar',
             data: { labels, datasets: [
-                { label: '회원권', data: msData,  backgroundColor: '#3B82F6', borderRadius: 4, borderSkipped: false },
+                { label: '회원권', data: msData,  backgroundColor: '#1857DF', borderRadius: 4, borderSkipped: false },
                 { label: 'PT',    data: ptData,  backgroundColor: '#8B5CF6', borderRadius: 4, borderSkipped: false },
                 { label: '그룹',  data: grpData, backgroundColor: '#10B981', borderRadius: 4, borderSkipped: false },
             ]},

@@ -188,7 +188,7 @@ const reasonColor = {
     feedback_history:  'var(--success)'
 };
 const tierLabel = { BASIC: '기본', LIGHT_FIT: '라이트핏', REGULAR_FIT: '레귤러핏', INTENSIVE_FIT: '인텐시브핏' };
-const tierBadge = { BASIC: 'badge-pending', LIGHT_FIT: 'badge-active', REGULAR_FIT: 'badge-admin', INTENSIVE_FIT: 'badge-super' };
+const tierBadge = { BASIC: 'badge-tier-BASIC', LIGHT_FIT: 'badge-tier-LIGHT_FIT', REGULAR_FIT: 'badge-tier-REGULAR_FIT', INTENSIVE_FIT: 'badge-tier-INTENSIVE_FIT' };
 
 let currentItems = [];
 
@@ -293,7 +293,7 @@ function renderTable(items, total) {
             <td>${expiryBadge(r)}</td>
             <td>${r.membershipEnd || '-'}</td>
             <td>${r.productName ? escHtml(r.productName) : '<span style="color:var(--text-muted)">-</span>'}</td>
-            <td><span class="badge ${tierBadge[r.tier] || 'badge-pending'}">${tierLabel[r.tier] || r.tier || '-'}</span></td>
+            <td><span class="badge ${tierBadge[r.tier] || 'badge-tier-BASIC'}">${tierLabel[r.tier] || r.tier || '-'}</span></td>
             <td>
                 <button class="btn btn-secondary" style="padding:5px 10px;font-size:12px" onclick="event.stopPropagation();openDetail('${r.id}')">메모보기</button>
             </td>

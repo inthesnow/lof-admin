@@ -64,7 +64,7 @@
         .week-cell.selected .wc-day,
         .week-cell.selected .wc-date,
         .week-cell.selected .wc-cnt { color:#fff; }
-        .wc-day  { font-size:10px; font-weight:600; color:var(--text-muted); }
+        .wc-day  { font-size:11px; font-weight:600; color:var(--text-muted); }
         .wc-date { font-size:15px; font-weight:700; color:var(--text-primary); }
         .wc-cnt  { font-size:11px; color:var(--accent); font-weight:600; }
 
@@ -378,7 +378,7 @@ const typeLabel   = { MEMBERSHIP: '회원권', GROUP: '그룹 루틴', PT: 'PT �
 const typeBadge   = { MEMBERSHIP: 'badge-active', GROUP: 'badge-admin', PT: 'badge-super', ONE_POINT: 'badge-sent' };
 const genderLabel = { M: '남성', F: '여성', 남자: '남성', 여자: '여성' };
 const tierLabel   = { BASIC: 'BASIC', LIGHT_FIT: 'LIGHT', REGULAR_FIT: 'REGULAR', INTENSIVE_FIT: 'INTENSIVE' };
-const tierBadge   = { BASIC: 'badge-pending', LIGHT_FIT: 'badge-active', REGULAR_FIT: 'badge-admin', INTENSIVE_FIT: 'badge-super' };
+const tierBadge   = { BASIC: 'badge-tier-BASIC', LIGHT_FIT: 'badge-tier-LIGHT_FIT', REGULAR_FIT: 'badge-tier-REGULAR_FIT', INTENSIVE_FIT: 'badge-tier-INTENSIVE_FIT' };
 
 let trendChart    = null;
 
@@ -422,7 +422,7 @@ async function loadAttendance() {
         const cls        = data.filter(a => a.type !== 'MEMBERSHIP').length;
         document.getElementById('sumTotal').textContent      = data.length + '명';
         document.getElementById('sumGender').innerHTML       =
-            `<span style="color:#3B82F6">남 ${males}</span> / <span style="color:#EC4899">여 ${females}</span>`;
+            `<span style="color:#1857DF">남 ${males}</span> / <span style="color:#EC4899">여 ${females}</span>`;
         document.getElementById('sumMembership').textContent = membership + '명';
         document.getElementById('sumClass').textContent      = cls + '명';
 
@@ -482,7 +482,7 @@ async function loadTrend() {
         trendChart = new Chart(ctx, {
             type: 'line',
             data: { labels, datasets: [{ label: '출석', data: values,
-                borderColor: '#3B82F6', backgroundColor: 'rgba(59,130,246,0.08)',
+                borderColor: '#1857DF', backgroundColor: 'rgba(24,87,223,0.08)',
                 borderWidth: 2, pointRadius: 2, tension: 0.3, fill: true }] },
             options: {
                 responsive: true, maintainAspectRatio: false,
