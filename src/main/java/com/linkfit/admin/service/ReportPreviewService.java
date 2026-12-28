@@ -105,10 +105,19 @@ public class ReportPreviewService {
      */
     public Map<String, Object> build(Long gymId, LocalDate baseDate, String rangeType,
                                       String scopeTrainerId) {
+        return build(gymId, baseDate, rangeType, scopeTrainerId, false);
+    }
+
+    /**
+     * @param appView 앱 '내 리포트' 화면이면 true — 월간을 선택일부터 30일로 잡는다(2026-12-29 결정,
+     *        기획 회신 07). 관리자 리포트는 그달 1일~말일(결정 D1) 그대로다.
+     */
+    public Map<String, Object> build(Long gymId, LocalDate baseDate, String rangeType,
+                                      String scopeTrainerId, boolean appView) {
         if (rangeType == null || !java.util.Set.of("daily", "weekly", "monthly").contains(rangeType)) {
             rangeType = "daily";
         }
-        Ranges rg = Ranges.of(baseDate, rangeType);
+        Ranges rg = Ranges.of(baseDate, rangeType, appView);
         LocalDate rangeStart = rg.rangeStart();
         LocalDate rangeEnd   = rg.rangeEnd();
 
@@ -142,6 +151,7 @@ public class ReportPreviewService {
         out.put("gymName", mapper.findGymName(schema, gymId));
         out.put("baseDate", baseDate.toString());
         out.put("rangeType", rangeType);
+        out.put("appView", appView);
         out.put("rangeStart", rangeStart.toString());
         out.put("rangeEnd", rangeEnd.toString());
         out.put("freshness", freshness);
@@ -402,18 +412,21 @@ public class ReportPreviewService {
         return m;
     }
 
-    /** Batch 0에서 "전제가 존재하지 않음"으로 확인된 항목 — 화면에 빈 칸이 아니라 사유로 표시한다. */
+    /**
+     * 필요한 기록이 아직 없어 계산할 수 없는 항목 — 화면에 빈 칸이 아니라 사유로 표시한다.
+     * 관리자가 읽는 문구라 테이블·API 이름을 쓰지 않는다(12-28 재검수 CRM 06). 기술적 근거는 아래 주석:
+     * OT — trainer_schedules.type이 PT/ONE_POINT뿐, OT 수업은 class_session에 있으나 리포트가 읽지 않음, 기준 [결정 필요].
+     * 취소·노쇼 — trainer_schedules에 상태 컬럼 없음. 수업종료 O/X — 종료 API가 스케줄 id를 받지 않음.
+     * 퇴근 누락 — staff_attendance에 수정 시각 없음. 푸시 — FCM 인프라 없음(인앱 알림함만). 자동 배정 — 배치 없음.
+     */
     private List<Map<String, Object>> unavailableSections() {
         return List.of(
-                blocked("OT 상시 대상", "trainer_schedules.type은 PT/ONE_POINT뿐이라 OT 일정을 넣을 자리가 없고, "
-                        + "OT 상품 유형도 없다. 진행한 OT 수업은 class_session(type='OT')에 남길 수 있지만 "
-                        + "리포트가 그 테이블을 읽지 않고, '상시 대상'을 가를 기준(2026-12-25 [결정 필요])도 아직 없다."),
-                blocked("수업 취소·노쇼 대상제외", "trainer_schedules에 상태 컬럼 자체가 없어 완료/취소/노쇼를 구분할 수 없음."),
-                blocked("수업종료 O/X 연결(lesson_ref)", "종료 API 3종이 모두 회원 id만 받고 스케줄 id를 받지 않음."),
-                blocked("퇴근 누락 보정", "staff_attendance에 행 수정 시각 컬럼이 없어 '언제 퇴근했는지'를 시간으로 찾을 수 없음."),
-                blocked("푸시 발송", "FCM 인프라 전무(서버 의존성·토큰 저장소·앱 패키지·iOS 설정 모두 없음). "
-                        + "현재 알림은 notifications 테이블 기반 인앱 알림함."),
-                blocked("담당 트레이너 자동 배정", "가입 1주일 후 자동 배정 배치가 구현되어 있지 않음(코드 0건)."));
+                blocked("OT 상시 대상", "트레이너 일정에 OT를 따로 기록하지 않고, 'OT 상시 대상'을 가를 기준도 아직 정해지지 않았습니다."),
+                blocked("수업 취소·노쇼 대상제외", "수업 일정에 완료·취소·노쇼 상태를 남기지 않아 구분할 수 없습니다."),
+                blocked("수업 종료 여부(O/X)", "수업을 마칠 때 어느 일정의 수업인지가 함께 기록되지 않습니다."),
+                blocked("퇴근 누락 보정", "퇴근 기록이 언제 입력됐는지 남지 않아 누락 여부를 시간으로 가를 수 없습니다."),
+                blocked("푸시 발송", "앱 푸시 알림이 아직 없습니다. 지금 알림은 앱 안 알림함으로만 갑니다."),
+                blocked("담당 트레이너 자동 배정", "가입 1주일 후 자동으로 담당을 배정하는 기능이 아직 없습니다."));
     }
 
     private Map<String, Object> blocked(String title, String reason) {
@@ -439,16 +452,27 @@ public class ReportPreviewService {
      *       구간 안의 지난 만료는 집계 구간 쪽에 이미 들어 있으므로 그 앞쪽만 따로 조회한다.
      *       월간은 구간이 1일부터라 비어 있다({@code pastEnd == null}).</li>
      *   <li>월초 명부(roster, 월간만) — 다음 달 1일~15일. 월초에 뽑는 회원권 명부와 대조용이다.</li>
+     *   <li>앱 월간(appView) — 선택일부터 30일(선택일 포함). 선택일 앞쪽이 없으므로 '남은' 일수는
+     *       선택일부터 세고, 지난 만료는 위 past 구간(이달 1일~전날)으로만 따로 나간다. 월초 명부는
+     *       달력 기준(선택일이 든 달의 다음 달 1~15일)으로 따로 둔다 — 30일 구간과 겹쳐도 다른 줄이다.</li>
      * </ul>
      */
     record Ranges(LocalDate rangeStart, LocalDate rangeEnd,
                   LocalDate pastStart, LocalDate pastEnd,
                   LocalDate rosterStart, LocalDate rosterEnd) {
         static Ranges of(LocalDate base, String type) {
+            return of(base, type, false);
+        }
+
+        static Ranges of(LocalDate base, String type, boolean appView) {
             LocalDate start, end;
+            boolean appMonthly = appView && "monthly".equals(type);
             switch (type) {
                 case "weekly" -> { start = weekStartSunday(base); end = start.plusDays(6); }
-                case "monthly" -> { start = base.withDayOfMonth(1); end = base.withDayOfMonth(base.lengthOfMonth()); }
+                case "monthly" -> {
+                    if (appMonthly) { start = base; end = base.plusDays(29); }
+                    else { start = base.withDayOfMonth(1); end = base.withDayOfMonth(base.lengthOfMonth()); }
+                }
                 default -> { start = base; end = base; }
             }
             LocalDate pastStart = base.withDayOfMonth(1);
@@ -456,7 +480,7 @@ public class ReportPreviewService {
             if (pastEnd.isBefore(pastStart)) { pastStart = null; pastEnd = null; }
             LocalDate rosterStart = null, rosterEnd = null;
             if ("monthly".equals(type)) {
-                rosterStart = end.plusDays(1);
+                rosterStart = base.withDayOfMonth(1).plusMonths(1);
                 rosterEnd = rosterStart.withDayOfMonth(15);
             }
             return new Ranges(start, end, pastStart, pastEnd, rosterStart, rosterEnd);

@@ -121,7 +121,7 @@
 
     <!-- 트레이너별 -->
     <div class="sec-head">
-        <div class="sec-title">트레이너별 예상 세일즈 <span class="sec-sub">RPT_SALES_EXPECTED</span><span class="sec-sub" id="trainerCount"></span></div>
+        <div class="sec-title">트레이너별 예상 세일즈 <span class="sec-sub">담당자별 상담 대상</span><span class="sec-sub" id="trainerCount"></span></div>
         <div class="sec-btns">
             <button type="button" class="btn-detail" data-target="d-trainers" aria-controls="d-trainers" aria-expanded="false" onclick="toggleDetail(this)">상세보기</button>
         </div>
@@ -188,7 +188,7 @@
 
     <!-- 대면 예정 -->
     <div class="sec-head">
-        <div class="sec-title">기준일 대면 예정자 <span class="sec-sub">trainer_schedules</span><span class="sec-sub" id="lessonCount"></span></div>
+        <div class="sec-title">기준일 대면 예정자 <span class="sec-sub">PT·원포인트 일정</span><span class="sec-sub" id="lessonCount"></span></div>
         <button type="button" class="btn-detail" data-target="d-lessons" aria-controls="d-lessons" aria-expanded="false" onclick="toggleDetail(this)">상세보기</button>
     </div>
     <div class="sec-detail" id="d-lessons">
@@ -229,7 +229,7 @@
 
     <!-- 구현 불가 -->
     <div class="sec-head" id="sec-blocked">
-        <div class="sec-title">이 화면에 나올 수 없는 항목 <span class="sec-sub">Batch 0 조사 결과</span><span class="sec-sub" id="blockedCount"></span></div>
+        <div class="sec-title">아직 계산할 수 없는 항목 <span class="sec-sub">필요한 기록이 없음</span><span class="sec-sub" id="blockedCount"></span></div>
         <button type="button" class="btn-detail" data-target="d-blocked" aria-controls="d-blocked" aria-expanded="false" onclick="toggleDetail(this)">상세보기</button>
     </div>
     <div class="sec-detail" id="d-blocked">
@@ -239,15 +239,11 @@
     <div class="note-box" id="noteBox">
         <div class="note-box-title">이 화면에 대하여</div>
         <ul>
-            <li><b>쓰기를 하지 않습니다.</b> 원천 테이블에 INSERT/UPDATE/DELETE를 하지 않고,
-                <code>report_*</code> 테이블도 만들지 않으며, 이벤트 훅·스케줄러·푸시와도 무관합니다.
-                앱(lof-front)과 백엔드(lof-backend)는 한 줄도 바뀌지 않았습니다.</li>
-            <li><b>이름과 연락처가 그대로 보입니다.</b> 개발 지시서는 리포트 본문에 이름·전화번호
-                출력을 금지했지만, 실제로 세일즈 연락을 하려면 누구인지와 연락처가 보여야 해
-                2026-12-25에 이 화면에 한해 뒤집었습니다. 식별은 계정 id 대신 연락처로 합니다.
-                이메일·대화 원문·트레이너 메모는 여전히 조회하지 않습니다(쿼리에 컬럼이 없음).</li>
-            <li><b>지점은 로그인 계정의 소속으로 고정됩니다.</b> 다른 지점 id를 넘길 수 있는 파라미터가
-                없습니다.</li>
+            <li><b>회원·매출 데이터는 바꾸지 않습니다.</b> 이 화면에서 저장되는 것은 TODO 완료 표시(기준일별)와
+                '대면 및 TM 기록' 두 가지뿐입니다. 상담·결제·알림 발송은 일어나지 않습니다.</li>
+            <li><b>이름과 연락처가 그대로 보입니다.</b> 재등록·전환 상담 연락에 쓰는 명단이라 이 화면에 한해
+                표시합니다. 이메일·대화 원문·트레이너 메모는 보이지 않습니다.</li>
+            <li><b>지점은 로그인 계정의 소속으로 고정됩니다.</b> 다른 지점 리포트는 열 수 없습니다.</li>
             <li><b>숫자를 실적으로 읽지 마세요.</b> <span id="srcNote">미리보기 단계에서는 운영 덤프
                 사본을 읽고 있어 최신 데이터가 아니고, 운영은 UTC·로컬은 KST로 저장돼 날짜 경계가
                 9시간 어긋납니다.</span></li>
@@ -833,7 +829,12 @@ body.app .col-first { display:none; }
 .exp-ago-inline { display:none; }
 body.app .exp-ago-inline { display:block; font-size:11px; color:var(--text-muted); font-weight:400; }
 body.app .exp-bar { padding:4px 12px 8px; }
-body.app .exp-bar .seg { flex:1; }
+/* 만료 탭(재검수 앱 02) — 탭 묶음이 한 줄을 다 쓰고 설명은 그 아래로. 탭 문구와 인원은 끊지 않는다.
+   큰 글씨로 폭이 모자라면 글자를 접지 않고 탭 묶음이 가로로 밀린다. */
+body.app .exp-bar .seg { flex:1 1 100%; overflow-x:auto; scrollbar-width:none; }
+body.app .exp-bar .seg::-webkit-scrollbar { display:none; }
+body.app .exp-bar .seg button { flex:1 0 auto; white-space:nowrap; padding:8px 10px; }
+body.app .exp-bar .exp-hint { flex:1 1 100%; }
 body.app .sec-detail td.exp-cell { white-space:normal; }
 /* A21: 표 칸이 좁으면 이름·'3 개월'·'여유' 칩이 한 글자씩 갈라졌다. 칸 안에서는 줄을
    바꾸지 않고, 모자라는 폭은 .table-wrap 가로 스크롤로 넘긴다(열 순서는 그대로). */
@@ -1106,8 +1107,10 @@ let shown = null;
 async function load() {
     const seq = ++loadSeq;
     const baseDate = document.getElementById('baseDate').value;
+    // 앱 화면은 월간을 선택일부터 30일로 받는다(관리자 리포트는 그달 1일~말일).
     const url = `/api/report-preview?range=${encodeURIComponent(range)}`
-              + (baseDate ? `&baseDate=${encodeURIComponent(baseDate)}` : '');
+              + (baseDate ? `&baseDate=${encodeURIComponent(baseDate)}` : '')
+              + (appMode ? '&app=1' : '');
     try {
         const res  = await fetch(url, { credentials: 'include' });
         const json = await res.json();
@@ -1133,7 +1136,7 @@ function applyScopeChrome(x) {
     if (!trainerScope) {
         document.querySelector('.page-title').textContent = '리포팅 미리보기';
         document.getElementById('scopeNote').innerHTML =
-            '지점 전체 리포트 — 회원·매출 데이터는 바꾸지 않습니다 · TODO 완료 표시만 기준일별로 저장됩니다';
+            '지점 전체 리포트 — 회원·매출 데이터는 바꾸지 않습니다 · TODO 완료 표시(기준일별)와 대면 및 TM 기록만 저장됩니다';
         document.getElementById('sc-members-label').textContent = '승인 회원';
         [hold, unas, unasHead, unasBody].forEach(el => { if (el) el.style.display = ''; });
         return;
@@ -1150,7 +1153,7 @@ function applyScopeChrome(x) {
     // TODO 체크는 실제로 저장되므로(report_todo_checks) 어디서도 "조회 전용"이라고 쓰지
     // 않는다 — 문구와 활성 체크박스가 서로 반대말을 했다(MAK 검수 04, 2026-12-27).
     const scopeTail = appMode ? '의 담당 회원 기준'
-                              : '의 담당 회원만 추린 리포트와 TODO · TODO 완료 표시만 저장됩니다';
+                              : '의 담당 회원만 추린 리포트와 TODO · TODO 완료 표시와 대면 및 TM 기록만 저장됩니다';
     document.getElementById('scopeNote').innerHTML = row
         ? `<b>${nm(row.trainerName)}</b> <span style="color:var(--text-muted)">${esc(formatPhone(row.trainerPhone))}</span>
            ${scopeTail}` + toAdmin
@@ -1360,9 +1363,9 @@ function renderExpiring(x) {
     if (isPast) {
         hint = noPastRange ? '선택일이 1일이라 이번 달에 지난 만료가 없습니다.'
              : `${x.pastStart.slice(5)} ~ ${x.pastEnd.slice(5)}에 끝난 상품 · 이미 재등록한 회원 제외`
-               + (x.rangeType === 'monthly' ? '' : ' · 상담 후보 숫자에는 넣지 않습니다.');
+               + (x.rangeType === 'monthly' && !x.appView ? '' : ' · 상담 후보 숫자에는 넣지 않습니다.');
     } else if (isRoster) {
-        hint = `월초 회원권 명부 대조 · 이번 달 ${rangeMembers}명 + ${x.rosterStart.slice(5)} ~ ${x.rosterEnd.slice(5)} 추가 ${roster.length}명`
+        hint = `월초 회원권 명부 대조 · ${x.appView && x.rangeType === 'monthly' ? '30일' : '이번 달'} ${rangeMembers}명 + ${x.rosterStart.slice(5)} ~ ${x.rosterEnd.slice(5)} 추가 ${roster.length}명`
              + ` = ${rangeMembers + roster.length}명 · 상담 후보 숫자에는 넣지 않습니다.`;
     }
     document.getElementById('expHint').textContent = hint;
@@ -1469,7 +1472,8 @@ function buildCandidates(x) {
 
 function rangeTitle(x) {
     const md = s => `${Number(s.slice(5, 7))}.${Number(s.slice(8, 10))}`;
-    if (x.rangeType === 'monthly') return `${Number(x.baseDate.slice(5, 7))}월`;
+    if (x.rangeType === 'monthly' && !x.appView) return `${Number(x.baseDate.slice(5, 7))}월`;
+    if (x.rangeType === 'monthly') return `${md(x.rangeStart)}~${md(x.rangeEnd)} (30일)`;
     if (x.rangeType === 'weekly')  return `${md(x.rangeStart)}~${md(x.rangeEnd)}`;
     return dayLabel(x.baseDate);
 }
@@ -2009,7 +2013,7 @@ function render(x) {
     const nowKst = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 16).replace('T', ' ');
     document.getElementById('srcBody').innerHTML = `
         지점 <b>${esc(x.gymName || '(이름 없음)')}</b> — 로그인 계정의 소속 지점으로 고정 ·
-        조회 시점 ${esc(nowKst)} · 스키마 <code>${esc(x.schema)}</code><br>
+        조회 시점 ${esc(nowKst)}${x.liveSchema ? '' : ` · 스키마 <code>${esc(x.schema)}</code>`}<br>
         최종 기록: 회원가입 ${dt(f.lastUser)} · 이용권 ${dt(f.lastMembership)} · 티켓로그 ${dt(f.lastTicketLog)} ·
         출퇴근 ${d(f.lastAttendance)} · 등록된 가장 늦은 일정 ${d(f.lastSchedule)}(미래 일정 포함)<br>
         <b>${x.liveSchema
@@ -2075,7 +2079,7 @@ function render(x) {
         `담당 지정이 두 곳에 따로 있고 서로 어긋난 건이 있습니다 —
          회원 프로필 기준에만 있음 <b>${dr.onlyInProfile ?? 0}건</b>,
          회원 배정 기준에만 있음 <b>${dr.onlyInTrainerMembers ?? 0}건</b>
-         <span class="th-sub">(원본: user_profiles.trainer_id / trainer_members)</span>.
+.
          어느 쪽을 정본으로 삼을지는 아직 결정되지 않았고, 트레이너별 숫자가 그에 따라 달라집니다.`;
 
     renderExpiring(x);

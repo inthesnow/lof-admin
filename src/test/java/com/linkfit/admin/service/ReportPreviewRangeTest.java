@@ -87,4 +87,32 @@ class ReportPreviewRangeTest {
         assertThat(r.pastEnd()).isEqualTo(d(2026, 12, 27));
         assertThat(r.rosterStart()).isNull();
     }
+
+    @Test
+    void 앱_월간은_선택일부터_30일_12월29일이면_1월27일까지() {
+        var r = ReportPreviewService.Ranges.of(d(2026, 12, 29), "monthly", true);
+        assertThat(r.rangeStart()).isEqualTo(d(2026, 12, 29));
+        assertThat(r.rangeEnd()).isEqualTo(d(2027, 1, 27));
+        // 선택일 이전은 30일 구간 밖이라 지난 만료(이달 1일~전날)로 따로 나간다
+        assertThat(r.pastStart()).isEqualTo(d(2026, 12, 1));
+        assertThat(r.pastEnd()).isEqualTo(d(2026, 12, 28));
+        // 다음 달 준비 명단은 달력 기준으로 따로
+        assertThat(r.rosterStart()).isEqualTo(d(2027, 1, 1));
+        assertThat(r.rosterEnd()).isEqualTo(d(2027, 1, 15));
+    }
+
+    @Test
+    void 앱_월간_1일_선택이면_지난만료가_없다() {
+        var r = ReportPreviewService.Ranges.of(d(2027, 2, 1), "monthly", true);
+        assertThat(r.rangeEnd()).isEqualTo(d(2027, 3, 2));
+        assertThat(r.pastEnd()).isNull();
+    }
+
+    @Test
+    void 앱이어도_일간_주간은_관리자와_같다() {
+        assertThat(ReportPreviewService.Ranges.of(d(2026, 12, 23), "weekly", true))
+                .isEqualTo(ReportPreviewService.Ranges.of(d(2026, 12, 23), "weekly"));
+        assertThat(ReportPreviewService.Ranges.of(d(2026, 12, 28), "daily", true))
+                .isEqualTo(ReportPreviewService.Ranges.of(d(2026, 12, 28), "daily"));
+    }
 }

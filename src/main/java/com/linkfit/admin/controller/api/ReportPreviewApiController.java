@@ -53,7 +53,8 @@ public class ReportPreviewApiController {
             @AuthenticationPrincipal CrmUserDetails principal,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate baseDate,
-            @RequestParam(required = false, defaultValue = "daily") String range) {
+            @RequestParam(required = false, defaultValue = "daily") String range,
+            @RequestParam(required = false) String app) {
 
         // 서버 JVM 시간대와 무관하게 한국 날짜로 "오늘"을 잡는다 — UTC 서버면 오전 0~9시에
         // 전날 리포트가 열렸다(2026-12-27 기획 회신 07).
@@ -61,8 +62,10 @@ public class ReportPreviewApiController {
         // 트레이너 스코프는 요청 파라미터가 아니라 토큰에서만 온다 — 앱 세션이 trainerId를
         // 바꿔 다른 트레이너의 담당 회원을 들여다볼 수 있으면 안 된다. 관리자 세션은
         // null이라 기존처럼 지점 전체를 받고 화면단에서 추린다.
+        // 앱 화면 기간(월간 = 선택일부터 30일): 앱 세션은 항상, 관리자는 '트레이너 앱에서 보기'(?app=1)일 때만.
+        boolean appView = principal.isReportScope() || "1".equals(app);
         return ApiResponse.ok(service.build(principal.getGymId(), base, range,
-                                            principal.getReportTrainerId()));
+                                            principal.getReportTrainerId(), appView));
     }
 
     /**
