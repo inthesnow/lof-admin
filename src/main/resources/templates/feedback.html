@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
     <link rel="stylesheet" th:href="@{/css/common.css}">
+    <script th:src="@{/js/kst-date.js}"></script>
 </head>
 <body>
 
@@ -495,32 +496,20 @@ async function loadSubs() {
     const keyword = document.getElementById('subKeyword').value;
     const trainerQs = trainerQuery(selectedTrainerIds.sub);
 
-    // tier 필터가 없을 때 3개 티어 모두 조회 (OR 조건)
-    // members API는 단일 tier만 지원하므로 전체 로드 후 필터링
+    // '전체'는 유료 3등급 전체(PAID) — 화면에서 거르면 첫 페이지 밖의 구독 회원이 빠진다.
     try {
-        let url;
-        if (tier) {
-            url = `/api/members?keyword=${encodeURIComponent(keyword)}&tier=${tier}${trainerQs}&page=${subPage}&size=${pageSize}`;
-        } else {
-            // 전체 구독 회원: LIGHT_FIT, REGULAR_FIT, INTENSIVE_FIT 순차 조회 후 합산
-            // 간단히: tier='' 로 전체 회원 조회 후 클라이언트 필터링
-            url = `/api/members?keyword=${encodeURIComponent(keyword)}${trainerQs}&page=${subPage}&size=${pageSize}`;
-        }
+        const url = `/api/members?keyword=${encodeURIComponent(keyword)}&tier=${tier || 'PAID'}${trainerQs}&page=${subPage}&size=${pageSize}`;
         const res  = await fetch(url);
         const json = await res.json();
-        let members = json.data?.members || [];
-        let total   = json.data?.total   || 0;
-        if (!tier) {
-            members = members.filter(m => ['LIGHT_FIT','REGULAR_FIT','INTENSIVE_FIT'].includes(m.tier));
-            total   = members.length;
-        }
+        const members = json.data?.members || [];
+        const total   = json.data?.total   || 0;
         renderSubTable(members, total);
     } catch(e) {}
 }
 
 // 구독권 유효/만료: 회원권 만료일(membershipEnd) 기준. 만료일이 없으면 유효로 간주.
 function subValidityBadge(m) {
-    const today = new Date().toISOString().split('T')[0];
+    const today = kstDate();
     const valid = !m.membershipEnd || m.membershipEnd >= today;
     return `<span class="badge ${valid ? 'badge-active' : 'badge-expired'}">${valid ? '유효' : '만료'}</span>`;
 }
@@ -651,7 +640,7 @@ function openSubModal(tierDefault) {
     document.getElementById('subMonths').value = '1';
     document.getElementById('subPrice').value = '0';
     document.getElementById('subMemo').value = '';
-    const today = new Date().toISOString().split('T')[0];
+    const today = kstDate();
     document.getElementById('subStartDate').value = today;
     calcSubEndDate();
     document.getElementById('subModal').classList.add('open');
@@ -704,7 +693,7 @@ function calcSubEndDate() {
     const d = new Date(start);
     d.setMonth(d.getMonth() + months);
     d.setDate(d.getDate() - 1);
-    document.getElementById('subEndDate').value = d.toISOString().split('T')[0];
+    document.getElementById('subEndDate').value = kstDate(d);
 }
 
 async function grantSub() {

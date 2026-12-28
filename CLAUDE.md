@@ -1881,3 +1881,17 @@ LF01 `seo` 계정으로 앱 트레이너 모드 → 내 리포트를 열면 "권
   **운영 관리자 세션으로 화면을 열지 않았다**(실데이터 노출 회피, 3-1-34 원칙) — 화면 동작은 로컬에서 검증(3-1-43).
 - 배포 전 점검에서 lof-admin·lof-backend·`potal`·linkonfit 네 서비스 모두 active(포털은 `potal.service`, 3-1-42 참고).
 - 되돌리기: 백업 jar를 제자리에 복사하고 재시작(DB 변경이 없어 조건 없음).
+
+### 3-1-46. 12-28 재검수 CRM 버그 2건 — 구독권 '전체' 0명, 오전 9시 전 기본 날짜 하루 전 (2026-12-29)
+근거: `01_링크온핏_12월27일_회의록과_28일_재검수.pdf` 18쪽(CRM 01). 운영 미배포.
+- **구독권 현황 '전체'가 0명**: `feedback.html` `loadSubs()`가 '전체'일 때 전 회원의 **첫 페이지 20명만** 받아
+  화면에서 유료 등급을 걸렀다. 유료 회원이 첫 페이지에 없으면 사라지고 건수도 틀렸다(등급별 조회는 정상).
+  → `MemberMapper` `commonWhere`에 `tier='PAID'`(LIGHT/REGULAR/INTENSIVE 전체)를 추가하고 '전체'는 이 값으로
+  서버 페이징한다. 검증: 로컬 유료 회원 1명이 전체 첫 페이지 밖에 있는 상태에서 PAID total 1 = 등급별 합 1, 화면에 표시.
+- **KST 0~9시에 기본 날짜가 어제**: `toISOString()`/`valueAsDate = new Date()`가 UTC 날짜를 쓴다. 로컬 자정으로
+  만든 날짜(`new Date(y, m, 1)`)는 **시각과 무관하게** 전날이 된다(매출 화면의 '이번 달 1일'이 전월 말일로 갈 수 있었다).
+  → `static/js/kst-date.js`의 `kstDate(d?)` 하나로 통일하고 8개 화면(members·attendance·feedback·revenue·staff·
+  lockers·crm-sales·dashboard)에서 21곳을 교체. **화면에서 날짜 문자열을 만들 때는 이 함수만 쓸 것**
+  (`report-preview.html`은 자체 KST 계산이 이미 있어 그대로 둠).
+  검증: headless Chrome에서 시계를 00:01·08:30·23:59(KST)로 바꿔 상품 구매/개별 부여 시작일, 정지 관리 조회일,
+  직원 수업 날짜, 매출 기간(12-01~당일)이 모두 당일 KST로 나오는 것 확인, 콘솔 오류 0. `./gradlew test` 통과.

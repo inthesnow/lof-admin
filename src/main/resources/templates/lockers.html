@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
     <link rel="stylesheet" th:href="@{/css/common.css}">
+    <script th:src="@{/js/kst-date.js}"></script>
     <style>
         .ticket-kpi { background:#fff; border:1px solid var(--border); border-radius:8px; padding:12px 20px; min-width:110px; text-align:center; box-shadow:0 1px 3px rgba(0,0,0,.04); }
         .tkpi-v { font-size:22px; font-weight:700; color:var(--accent); }
@@ -481,7 +482,7 @@ function openAssignCell(lockerId, lockerNumber) {
     document.getElementById('assignPrice').value = 0;
     document.getElementById('assignDiscount').value = 0;
     document.getElementById('assignPaidAmount').value = 0;
-    document.getElementById('assignStart').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('assignStart').value = kstDate();
     document.getElementById('assignMemo').value = '';
     document.getElementById('assignError').style.display = 'none';
     renderPaymentMethodSelect();

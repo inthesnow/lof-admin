@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
     <link rel="stylesheet" th:href="@{/css/common.css}">
+    <script th:src="@{/js/kst-date.js}"></script>
 </head>
 <body>
 
@@ -186,7 +187,7 @@
 <script>
 let currentPage = 0;
 const pageSize  = 20;
-let currentMonth = new Date().toISOString().substring(0, 7);
+let currentMonth = kstDate().substring(0, 7);
 let currentItems = [];
 let editingSaleId = null;
 let paymentMethodCatalog = [];
@@ -232,7 +233,7 @@ function updateMonthLabel() {
 function moveMonth(dir) {
     const d = new Date(currentMonth + '-01');
     d.setMonth(d.getMonth() + dir);
-    currentMonth = d.toISOString().substring(0, 7);
+    currentMonth = kstDate(d).substring(0, 7);
     updateMonthLabel();
     loadSummary();
     loadList();
@@ -263,7 +264,7 @@ async function loadList() {
     const start = currentMonth + '-01';
     const end   = new Date(currentMonth + '-01');
     end.setMonth(end.getMonth() + 1); end.setDate(end.getDate() - 1);
-    const endStr = end.toISOString().substring(0, 10);
+    const endStr = kstDate(end);
     const res  = await fetch(`/api/crm-sales?salesType=${salesType}&startDate=${start}&endDate=${endStr}&page=${currentPage}&size=${pageSize}`);
     const json = await res.json();
     currentItems = json.data?.items || [];
@@ -318,7 +319,7 @@ async function openCreate() {
     document.getElementById('cSalesType').value  = 'membership';
     document.getElementById('cRegType').value    = 'new';
     document.getElementById('cAmount').value     = '';
-    document.getElementById('cSaleDate').value   = new Date().toISOString().substring(0,10);
+    document.getElementById('cSaleDate').value   = kstDate();
     document.getElementById('cTrainerId').value  = '';
     document.getElementById('cNote').value       = '';
     if (!paymentMethodCatalog.length) await loadPaymentMethods();

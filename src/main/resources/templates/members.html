@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
     <link rel="stylesheet" th:href="@{/css/common.css}">
+    <script th:src="@{/js/kst-date.js}"></script>
     <style>
         .member-summary {
             display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px;
@@ -1590,7 +1591,7 @@ async function loadMembershipForm() {
     await loadPaymentMethods();
     renderPaymentMethodSelect();
     renderPaymentMethodSelect(null, 'indivPaymentMethod');
-    const today = new Date().toISOString().slice(0, 10);
+    const today = kstDate();
     document.getElementById('msStart').value = today;
     document.getElementById('msProduct').value = '';
     document.getElementById('msPrice').value = '';
@@ -1790,7 +1791,7 @@ function renderDetailStats(list) {
 function renderProdCards() {
     const el = document.getElementById('dmProdList');
     if (!detailMembershipLoaded) return;   // 로딩/실패 문구는 resetDetailView·loadMembershipList가 그린다
-    const today = new Date().toISOString().slice(0, 10);
+    const today = kstDate();
 
     // 상품 구매 단위(packageId)로 묶는다 — 기존 이용권 목록과 동일한 그룹핑 규칙
     const groups = new Map();
@@ -1887,7 +1888,7 @@ function renderMembershipList(list) {
         el.innerHTML = '<div style="color:var(--text-muted);font-size:13px;padding:8px 0">등록된 이용권이 없습니다.</div>';
         return;
     }
-    const today = new Date().toISOString().slice(0, 10);
+    const today = kstDate();
 
     // 같은 상품 구매(packageId)로 등록된 이용권끼리 묶는다. packageId가 없는 옛 데이터는 각자 단독 그룹으로 취급.
     const groups = new Map();

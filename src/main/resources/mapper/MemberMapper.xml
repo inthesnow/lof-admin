@@ -142,7 +142,10 @@
         <if test="f.status != null and f.status != ''">
             AND <include refid="statusCase"/> = #{f.status}
         </if>
-        <if test="f.tier != null and f.tier != ''">
+        <if test="f.tier == 'PAID'">
+            AND up.tier IN ('LIGHT_FIT','REGULAR_FIT','INTENSIVE_FIT')
+        </if>
+        <if test="f.tier != null and f.tier != '' and f.tier != 'PAID'">
             AND up.tier = #{f.tier}
         </if>
         <include refid="extraFilters"/>

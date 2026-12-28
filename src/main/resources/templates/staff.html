@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
     <link rel="stylesheet" th:href="@{/css/common.css}">
+    <script th:src="@{/js/kst-date.js}"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script>Chart.defaults.font.family = "'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";</script>
     <style>
@@ -917,7 +918,7 @@ async function fillTrainerSelect(selectId, allLabel) {
 async function initClasses() {
     if (classLoaded) return;
     classLoaded = true;
-    document.getElementById('dateFilter').valueAsDate = new Date();
+    document.getElementById('dateFilter').value = kstDate();
     await fillTrainerSelect('classTrainer', '전체 트레이너');
     loadClasses();
     loadSideStats();
@@ -1003,7 +1004,7 @@ function makeDonut(id, pct, color) {
 
 async function loadSideStats() {
     try {
-        const today = new Date().toISOString().slice(0,10);
+        const today = kstDate();
         const [attendRes, memberRes, routineRes] = await Promise.all([
             fetch(`/api/dashboard/attendance?date=${today}&period=daily`),
             fetch(`/api/members?status=ACTIVE&page=0&size=1`),
@@ -1041,7 +1042,7 @@ function openClassModal() {
     document.getElementById('cTitle').value = '';
     document.getElementById('cType').value = 'GROUP';
     document.getElementById('cCategory').value = '헬스';
-    document.getElementById('cDate').valueAsDate = new Date();
+    document.getElementById('cDate').value = kstDate();
     document.getElementById('cCapacity').value = 10;
     document.getElementById('cStart').value = '';
     document.getElementById('cEnd').value = '';
@@ -1633,7 +1634,7 @@ async function initHistory() {
         const today = new Date();
         const y = today.getFullYear(), m = String(today.getMonth()+1).padStart(2,'0');
         document.getElementById('histStart').value = `${y}-${m}-01`;
-        document.getElementById('histEnd').value   = today.toISOString().slice(0,10);
+        document.getElementById('histEnd').value   = kstDate(today);
 
         // 트레이너 목록 로드
         const res  = await fetch('/api/staff?role=TRAINER&page=0&size=100');

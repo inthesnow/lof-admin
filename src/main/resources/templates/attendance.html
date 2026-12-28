@@ -8,6 +8,7 @@
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css">
     <link rel="stylesheet" th:href="@{/css/common.css}">
+    <script th:src="@{/js/kst-date.js}"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script>Chart.defaults.font.family = "'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";</script>
     <style>
@@ -838,7 +839,7 @@ function closeSidebar() {
 }
 
 /* ── 초기화 ── */
-document.getElementById('freezeDate').valueAsDate = new Date();
+document.getElementById('freezeDate').value = kstDate();
 
 renderMemberMonthLabel();
 loadAttendance();
