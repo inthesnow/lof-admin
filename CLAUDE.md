@@ -1978,3 +1978,14 @@ API·저장 값·계산·권한은 그대로다.** 결정 5(잠금 카테고리 
   12-01~12-28), 앱 주간 12-27~01-02. 앱 만료 탭 390px 한 줄(31px)·가로 스크롤 없음(390/390),
   360px은 탭 줄만 가로 스크롤, 확대 1.3배도 한 줄. 화면에 보이는 글자에 RPT_·trainer_schedules·
   Batch 0·user_profiles·report_* 0건, 콘솔 오류 0. `./gradlew test` 통과.
+
+### 3-1-50. 운영 배포 — 리포트 재검수 3건 (2026-12-29 00:48)
+3-1-49(`c0420b7`)를 운영에 반영했다. 직전 운영본(3-1-48, `4c4b40d4`) 대비 Java(`ReportPreviewService`·
+`ReportPreviewApiController`)와 `report-preview.html`만 바뀌었고 SQL·설정 변경이 없어 **DB 작업 없는 jar 단독 배포**다.
+- 기존 jar를 `lof-admin.jar.bak_20261229_004842`로 백업 후 교체. 로컬 빌드·업로드·라이브 jar sha256 일치(`8ccb8f9a…`),
+  `Started LinkFitAdminApplication in 7.489 seconds`, 재시작 직후와 약 1분 뒤 ERROR 0건. jar 안 `report-preview.html`에
+  '담당자별 상담 대상' 포함 확인.
+- 검증: 서버 안 `/login` 200, `/report-preview`·`/api/report-preview`·`/report-preview?app=1` 비로그인 302,
+  공인 도메인 `/login` 200, `/report-preview/app` 토큰 없음 → `reportAppError` 안내로 리다이렉트. 네 서비스 모두 active.
+  **운영 관리자·트레이너 세션으로 화면을 열지 않았다**(실데이터 노출 회피, 3-1-34 원칙) — 화면 동작은 로컬에서 검증(3-1-49).
+- 되돌리기: 백업 jar를 제자리에 복사하고 재시작(DB 변경이 없어 조건 없음).
