@@ -1946,3 +1946,14 @@ API·저장 값·계산·권한은 그대로다.** 결정 5(잠금 카테고리 
   겹침 0, 화면 밖 요소 0, '조회' 한 줄(33px), 가로 스크롤 없음.
 - 검증(headless Chrome, 로컬 17593): 위 요소의 계산된 font-size/weight/color가 요청값과 일치, 콘솔 오류 0,
   정산은 응답 주입으로 확인. `./gradlew test` 통과.
+
+### 3-1-48. 운영 배포 — CRM 버그 2건 + 화이트 개편·재검수 보정 (2026-12-29 00:32)
+3-1-46(`dd1aaea`)·3-1-45·3-1-47(`3c57ac5`)을 운영에 반영했다. 직전 운영본(3-1-44, `3100c2fe`) 대비 바뀐 파일은 템플릿·CSS·
+`static/js/kst-date.js`·`MemberMapper.xml`뿐이고 SQL·Java·설정 변경이 없어 **DB 작업 없는 jar 단독 배포**다.
+- 기존 jar를 `lof-admin.jar.bak_20261229_003200`으로 백업 후 교체. 로컬 빌드·업로드·라이브 jar sha256 일치(`4c4b40d4…`),
+  `Started LinkFitAdminApplication in 7.713 seconds`, 재시작 직후와 약 1분 뒤 ERROR 0건. jar 안 `members.html`에
+  `transferPtTotal`, `MemberMapper.xml`에 `PAID` 포함 확인.
+- 검증: 서버 안 `/login`·`/js/kst-date.js` 200, `/members`·`/feedback`·`/settlement`·`/api/members?tier=PAID` 비로그인 302,
+  공인 도메인 `/login`·`/js/kst-date.js` 200. 네 서비스 모두 active.
+  **운영 관리자 세션으로 화면을 열지 않았다**(실데이터 노출 회피, 3-1-34 원칙) — 화면 동작은 로컬에서 검증(3-1-46·3-1-47).
+- 되돌리기: 백업 jar를 제자리에 복사하고 재시작(DB 변경이 없어 조건 없음).
