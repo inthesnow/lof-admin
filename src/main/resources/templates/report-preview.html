@@ -179,7 +179,7 @@
     <div class="table-wrap">
         <table>
             <thead>
-            <tr><th>회원</th><th>담당 트레이너</th><th>잔여 횟수</th><th>기간 내 사용</th><th>평균 사용</th><th>소진까지</th><th>판정</th></tr>
+            <tr><th>회원</th><th class="col-owner">담당 트레이너</th><th>잔여 횟수</th><th class="col-pt-basis">기간 내 사용</th><th class="col-pt-basis">평균 사용</th><th>소진까지</th><th>판정</th></tr>
             </thead>
             <tbody id="ptTbody"></tbody>
         </table>
@@ -824,6 +824,14 @@ body.app .sec-detail .blocked-wrap { padding-left:12px; padding-right:12px; }
 body.app .sec-btns { flex-direction:column; gap:5px; }
 /* 앱은 트레이너 자기 리포트라 "담당 트레이너"가 늘 자기 이름이다 — 칸을 빼서 폭을 번다. */
 body.app .col-owner { display:none; }
+/* PT 소진 예상 표는 7칸(650px)이라 폰에서 '소진까지'가 가로로 밀려났다(12-28 재검수).
+   앱에서는 회원·잔여·소진까지·판정만 남기고 계산 근거(기간 내 사용·평균)는 뺀다 — 사용자 결정.
+   원래 기간은 소진까지 칸 괄호에 남는다. */
+body.app .col-pt-basis { display:none; }
+/* 그래도 33px 넘쳐서 소진까지 칸의 괄호(원래 기간)를 다음 줄로 내린다. */
+body.app .pt-left { white-space:normal; }
+body.app .pt-left b { white-space:nowrap; }
+body.app .pt-left .na { display:block; }
 /* 만료 대상자: 앱에서는 가장 빠른 만료일 칸을 빼고(칩에 날짜가 있다) 상품 칩이 줄을 바꿔 쌓이게 한다. */
 body.app .col-first { display:none; }
 .exp-ago-inline { display:none; }
@@ -2084,7 +2092,8 @@ function render(x) {
 
     renderExpiring(x);
 
-    // PT 소진 예상
+    // PT 소진 예상 — '약 N일 후'를 먼저 보이고 원래 기간(2.8주 등)은 근거로 괄호에 둔다(12-28 재검수).
+    // 정렬·소진 임박 판정은 서버가 반올림 전 값으로 한다.
     const pw = (x.rangeType === 'monthly') ? '최근 3개월 평균 기준' : '최근 4주 평균 기준';
     document.getElementById('ptWindowLabel').textContent = pw;
     const pb = document.getElementById('ptTbody');
@@ -2093,11 +2102,11 @@ function render(x) {
         ? empty(7, 'PT 잔여를 보유한 담당 회원이 없습니다.')
         : pt.map(p => `<tr>
                 <td>${nm(p.memberName)}</td>
-                <td>${nm(p.trainerName)}</td>
+                <td class="col-owner">${nm(p.trainerName)}</td>
                 <td style="font-weight:600">${p.remaining}</td>
-                <td>${p.usedInWindow}</td>
-                <td>${p.avgPerPeriod} / ${esc(p.unit)}</td>
-                <td>${p.estimatable ? `${p.periodsLeft} ${esc(p.unit)} <span class="na">(약 ${ptDays(p)}일)</span>` : '<span class="na">추정 불가</span>'}</td>
+                <td class="col-pt-basis">${p.usedInWindow}</td>
+                <td class="col-pt-basis">${p.avgPerPeriod} / ${esc(p.unit)}</td>
+                <td class="pt-left">${p.estimatable ? `<b>약 ${ptDays(p)}일 후</b> <span class="na">(${p.periodsLeft}${esc(p.unit)})</span>` : '<span class="na">추정 불가</span>'}</td>
                 <td>${p.estimatable
                         ? (p.depletingSoon ? '<span class="chip-warn">소진 임박</span>' : '<span class="chip-ok">여유</span>')
                         : '<span class="chip-na">사용 이력 없음</span>'}</td>
