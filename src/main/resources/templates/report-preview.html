@@ -179,7 +179,7 @@
     <div class="table-wrap">
         <table>
             <thead>
-            <tr><th>회원</th><th class="col-owner">담당 트레이너</th><th>잔여 횟수</th><th class="col-pt-basis">기간 내 사용</th><th class="col-pt-basis">평균 사용</th><th>소진까지</th><th>판정</th></tr>
+            <tr><th>회원</th><th class="col-owner">담당 트레이너</th><th>잔여 횟수</th><th class="col-pt-basis">기간 내 사용</th><th class="col-pt-basis">평균 사용</th><th>소진까지</th><th class="col-pt-verdict">판정</th></tr>
             </thead>
             <tbody id="ptTbody"></tbody>
         </table>
@@ -832,6 +832,11 @@ body.app .col-pt-basis { display:none; }
 body.app .pt-left { white-space:normal; }
 body.app .pt-left b { white-space:nowrap; }
 body.app .pt-left .na { display:block; }
+/* 큰 글씨(글자 1.3배)에서는 4칸도 402px라 '판정'이 잘렸다(12-31 확인). 앱에서는 판정 칸을 빼고
+   같은 배지를 회원 이름 아래 줄로 내린다 — 사용자 결정. 관리자 화면은 판정 칸 그대로. */
+body.app .col-pt-verdict { display:none; }
+.pt-verdict-inline { display:none; }
+body.app .pt-verdict-inline { display:block; margin-top:3px; }
 /* 만료 대상자: 앱에서는 가장 빠른 만료일 칸을 빼고(칩에 날짜가 있다) 상품 칩이 줄을 바꿔 쌓이게 한다. */
 body.app .col-first { display:none; }
 .exp-ago-inline { display:none; }
@@ -2100,17 +2105,21 @@ function render(x) {
     const pt = x.ptEstimates || [];
     pb.innerHTML = pt.length === 0
         ? empty(7, 'PT 잔여를 보유한 담당 회원이 없습니다.')
-        : pt.map(p => `<tr>
-                <td>${nm(p.memberName)}</td>
+        : pt.map(p => {
+            // 배지는 한 번만 만들어 판정 칸(관리자)과 이름 아래 줄(앱)이 같은 값을 쓴다.
+            const verdict = p.estimatable
+                ? (p.depletingSoon ? '<span class="chip-warn">소진 임박</span>' : '<span class="chip-ok">여유</span>')
+                : '<span class="chip-na">사용 이력 없음</span>';
+            return `<tr>
+                <td>${nm(p.memberName)}<span class="pt-verdict-inline">${verdict}</span></td>
                 <td class="col-owner">${nm(p.trainerName)}</td>
                 <td style="font-weight:600">${p.remaining}</td>
                 <td class="col-pt-basis">${p.usedInWindow}</td>
                 <td class="col-pt-basis">${p.avgPerPeriod} / ${esc(p.unit)}</td>
                 <td class="pt-left">${p.estimatable ? `<b>약 ${ptDays(p)}일 후</b> <span class="na">(${p.periodsLeft}${esc(p.unit)})</span>` : '<span class="na">추정 불가</span>'}</td>
-                <td>${p.estimatable
-                        ? (p.depletingSoon ? '<span class="chip-warn">소진 임박</span>' : '<span class="chip-ok">여유</span>')
-                        : '<span class="chip-na">사용 이력 없음</span>'}</td>
-            </tr>`).join('');
+                <td class="col-pt-verdict">${verdict}</td>
+            </tr>`;
+        }).join('');
 
     // 대면 예정
     const lb = document.getElementById('lessonTbody');
