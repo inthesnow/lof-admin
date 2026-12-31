@@ -1,5 +1,6 @@
 package com.linkfit.admin.controller.api;
 
+import com.linkfit.admin.service.PushOutboxService;
 import com.linkfit.admin.common.ApiResponse;
 import com.linkfit.admin.domain.CrmMemberNote;
 import com.linkfit.admin.domain.CrmMemberTag;
@@ -46,15 +47,17 @@ public class MemberApiController {
     private final StaffService staffService;
     private final MemberImportService memberImportService;
     private final CrmMessageMapper crmMessageMapper;
+    private final PushOutboxService pushOutboxService;
 
     public MemberApiController(MemberService memberService, CrmMemberService crmMemberService,
                                 StaffService staffService, MemberImportService memberImportService,
-                                CrmMessageMapper crmMessageMapper) {
+                                CrmMessageMapper crmMessageMapper, PushOutboxService pushOutboxService) {
         this.memberService    = memberService;
         this.crmMemberService = crmMemberService;
         this.staffService     = staffService;
         this.memberImportService = memberImportService;
         this.crmMessageMapper = crmMessageMapper;
+        this.pushOutboxService = pushOutboxService;
     }
 
     // 회원 상세정보의 "담당 트레이너 변경" 드롭다운 전용 — /api/staff는 "staff"(직원 관리)
@@ -355,6 +358,8 @@ public class MemberApiController {
         message.setContent(content);
         message.setNotice(false);
         crmMessageMapper.insert(message);
+        pushOutboxService.enqueue(List.of(id), "gym_message",
+                pushOutboxService.gymTitle(principal.getGymId()), content, null);
         return ApiResponse.ok(message);
     }
 

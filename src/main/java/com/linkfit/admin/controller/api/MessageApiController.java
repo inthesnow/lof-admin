@@ -1,5 +1,6 @@
 package com.linkfit.admin.controller.api;
 
+import com.linkfit.admin.service.PushOutboxService;
 import com.linkfit.admin.common.ApiResponse;
 import com.linkfit.admin.mapper.ConversationMapper;
 import com.linkfit.admin.security.CrmUserDetails;
@@ -20,9 +21,11 @@ public class MessageApiController {
     private static final Logger log = LoggerFactory.getLogger(MessageApiController.class);
 
     private final ConversationMapper conversationMapper;
+    private final PushOutboxService pushOutboxService;
 
-    public MessageApiController(ConversationMapper conversationMapper) {
+    public MessageApiController(ConversationMapper conversationMapper, PushOutboxService pushOutboxService) {
         this.conversationMapper = conversationMapper;
+        this.pushOutboxService = pushOutboxService;
     }
 
     // ── 발신자(트레이너) 목록 ──────────────────────────────────────────
@@ -103,6 +106,7 @@ public class MessageApiController {
 
         int sent  = 0;
         List<String> failures = new ArrayList<>();
+        List<String> sentIds = new ArrayList<>();
 
         for (String recipientId : targetIds) {
             try {
@@ -121,6 +125,7 @@ public class MessageApiController {
 
                 long convId = ((Number) conv.get("id")).longValue();
                 conversationMapper.insertChatMessage(convId, senderUserId, content);
+                sentIds.add(recipientId);
                 sent++;
             } catch (Exception e) {
                 log.warn("[Message] broadcast insert failed for recipient={}: {}", recipientId, e.getMessage());
@@ -128,6 +133,8 @@ public class MessageApiController {
             }
         }
 
+        // 공지·이벤트는 받는 쪽 쪽지함에 'OO점 공지'로 보이므로 푸시 제목도 같게 맞춘다.
+        pushOutboxService.enqueue(sentIds, "chat", pushOutboxService.gymTitle(gymId) + " " + category, content, null);
         log.info("[Message] broadcast complete - sent={}, failed={}", sent, failures.size());
         return ApiResponse.ok(Map.of("sent", sent, "failed", failures.size(), "total", targetIds.size()));
     }

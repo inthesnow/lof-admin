@@ -1,5 +1,6 @@
 package com.linkfit.admin.controller.api;
 
+import com.linkfit.admin.service.PushOutboxService;
 import com.linkfit.admin.common.ApiResponse;
 import com.linkfit.admin.domain.CrmMessage;
 import com.linkfit.admin.mapper.CrmMessageMapper;
@@ -21,9 +22,11 @@ public class CrmInboxApiController {
     private static final Logger log = LoggerFactory.getLogger(CrmInboxApiController.class);
 
     private final CrmMessageMapper messageMapper;
+    private final PushOutboxService pushOutboxService;
 
-    public CrmInboxApiController(CrmMessageMapper messageMapper) {
+    public CrmInboxApiController(CrmMessageMapper messageMapper, PushOutboxService pushOutboxService) {
         this.messageMapper = messageMapper;
+        this.pushOutboxService = pushOutboxService;
     }
 
     @GetMapping("/messages")
@@ -97,6 +100,11 @@ public class CrmInboxApiController {
         message.setSenderName(userName);
         message.setSenderType("admin");
         messageMapper.insert(message);
+        // 회원에게 간 쪽지만 휴대폰에 알린다(관리자·트레이너 간 내부 쪽지는 CRM 화면에서 본다).
+        if ("member".equals(message.getReceiverType())) {
+            pushOutboxService.enqueue(List.of(message.getReceiverId()), "gym_message",
+                    pushOutboxService.gymTitle(gymId), message.getContent(), null);
+        }
         return ApiResponse.ok();
     }
 
@@ -147,6 +155,7 @@ public class CrmInboxApiController {
             message.setNotice(isNotice);
             messageMapper.insert(message);
         }
+        pushOutboxService.enqueue(targets, "gym_message", pushOutboxService.gymTitle(gymId), content, null);
         return ApiResponse.ok(Map.of("sentCount", targets.size()));
     }
 
