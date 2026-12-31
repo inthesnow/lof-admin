@@ -1812,7 +1812,7 @@ LF01 `seo` 계정으로 앱 트레이너 모드 → 내 리포트를 열면 "권
 - D7 화이트 = 시안 값으로 통일(리포트·설정/정산 `white-ui.css`·사이드바 선택색 #1954D4).
 
 **대면 및 TM 기록(p19·p20)** — `report_contact_logs` 하나만 쓴다(원천 테이블 무변경).
-운영 적용 SQL: `docs/sql/PROD_DEPLOY_20261228_report_contact_logs.sql`(**운영 미적용, SQL 먼저 → jar**).
+운영 적용 SQL: `PROD_DEPLOY_20261228_report_contact_logs.sql`(2026-12-28 운영 적용 완료 — 3-1-42, 파일은 2027-01-01 삭제·git 히스토리에 있음).
 - 결과 `PROGRESS`(상담 진행)/`RECALL`(재연락 요청)/`ABSENT`(부재, **TM만**)/`REJECTED`(거절, 다음
   연락일을 버린다). 다음 연락일 ≥ 상담일. 검증은 `ReportContactLogService`(테스트 12건).
 - **같은 저장 요청은 한 건만 남는다** — 화면이 '기록하기'마다 `requestKey`(UUID)를 만들어 보내고,
