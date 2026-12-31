@@ -83,6 +83,14 @@
          WHERE id = #{gymId} AND #{name} IS NOT NULL AND TRIM(#{name}) &lt;&gt; ''
     </update>
 
+    <insert id="upsertNotice">
+        INSERT INTO gym_setting (id, gym_id, gym_name, notice)
+        SELECT (SELECT next_id FROM (SELECT COALESCE(MAX(id), 0) + 1 AS next_id FROM gym_setting) AS t),
+               g.id, COALESCE(NULLIF(TRIM(g.name), ''), 'LINK_Fit'), #{notice}
+          FROM gym g WHERE g.id = #{gymId}
+        ON DUPLICATE KEY UPDATE notice = #{notice}
+    </insert>
+
     <update id="updateOpenStatus">
         UPDATE gym_setting SET is_open = #{isOpen} WHERE gym_id = #{gymId}
     </update>

@@ -159,6 +159,9 @@
                 <label class="form-label" style="display:flex;align-items:center;gap:8px">
                     <input type="checkbox" id="bcIsNotice"> 공지사항으로 발송
                 </label>
+                <div style="font-size:12px;color:var(--text-muted);margin-top:4px">
+                    체크하면 앱 헬스장 정보의 공지사항 칸도 이 내용으로 바뀝니다(발송 대상과 관계없이 지점 회원 전체에게 보입니다).
+                </div>
             </div>
             <div class="form-group">
                 <label class="form-label">내용</label>
@@ -460,7 +463,9 @@ async function sendBroadcast() {
     const content  = document.getElementById('bcContent').value.trim();
     const targetCount = document.getElementById('bcTargetCount').textContent;
     if (!content) { alert('내용을 입력해주세요.'); return; }
-    if (!confirm(`${targetCount}명에게 쪽지를 발송하시겠습니까?`)) return;
+    const confirmMsg = `${targetCount}명에게 쪽지를 발송하시겠습니까?`
+        + (isNotice ? '\n\n앱 공지사항 칸도 이 내용으로 바뀝니다.' : '');
+    if (!confirm(confirmMsg)) return;
 
     const res = await fetch('/api/inbox/broadcast', {
         method: 'POST',
@@ -469,7 +474,11 @@ async function sendBroadcast() {
     });
     const json = await res.json();
     if (!json.success) { alert(json.message || '발송에 실패했습니다.'); return; }
-    alert(`${json.data.sentCount}명에게 발송 완료했습니다.`);
+    let doneMsg = `${json.data.sentCount}명에게 발송 완료했습니다.`;
+    if (isNotice) doneMsg += json.data.noticeUpdated
+        ? '\n앱 공지사항 칸도 바꿨습니다.'
+        : '\n앱 공지사항 칸은 바꾸지 못했습니다. 설정 화면에서 공지 메모를 직접 수정해주세요.';
+    alert(doneMsg);
     closeBroadcast();
     if (currentTab === 'sent') loadList();
 }

@@ -4,6 +4,7 @@ import com.linkfit.admin.service.PushOutboxService;
 import com.linkfit.admin.common.ApiResponse;
 import com.linkfit.admin.domain.CrmMessage;
 import com.linkfit.admin.mapper.CrmMessageMapper;
+import com.linkfit.admin.mapper.GymSettingMapper;
 import com.linkfit.admin.security.CrmUserDetails;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -23,10 +24,13 @@ public class CrmInboxApiController {
 
     private final CrmMessageMapper messageMapper;
     private final PushOutboxService pushOutboxService;
+    private final GymSettingMapper gymSettingMapper;
 
-    public CrmInboxApiController(CrmMessageMapper messageMapper, PushOutboxService pushOutboxService) {
+    public CrmInboxApiController(CrmMessageMapper messageMapper, PushOutboxService pushOutboxService,
+                                 GymSettingMapper gymSettingMapper) {
         this.messageMapper = messageMapper;
         this.pushOutboxService = pushOutboxService;
+        this.gymSettingMapper = gymSettingMapper;
     }
 
     @GetMapping("/messages")
@@ -156,7 +160,18 @@ public class CrmInboxApiController {
             messageMapper.insert(message);
         }
         pushOutboxService.enqueue(targets, "gym_message", pushOutboxService.gymTitle(gymId), content, null);
-        return ApiResponse.ok(Map.of("sentCount", targets.size()));
+        // 앱의 공지사항 칸은 지점에 하나뿐이라 발송 필터와 무관하게 이 지점 회원 전원에게 보인다.
+        // 쪽지는 이미 저장됐으므로 공지 칸 갱신이 실패해도 발송 결과는 그대로 돌려주고 알리기만 한다.
+        boolean noticeUpdated = false;
+        if (isNotice) {
+            try {
+                gymSettingMapper.upsertNotice(content, gymId);
+                noticeUpdated = true;
+            } catch (Exception e) {
+                log.warn("[CrmInbox] 앱 공지사항 칸 갱신 실패 gymId={}: {}", gymId, e.getMessage());
+            }
+        }
+        return ApiResponse.ok(Map.of("sentCount", targets.size(), "noticeUpdated", noticeUpdated));
     }
 
     @PatchMapping("/messages/{id}/read")
