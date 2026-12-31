@@ -13,6 +13,26 @@
         SELECT CONCAT(name, IFNULL(CONCAT(' · ', branch_code), '')) FROM ${schema}gym WHERE id = #{gymId}
     </select>
 
+    <!-- 월 매출 요약(v13 검토 1-9). 읽기만 한다. 금액은 매출 관리와 같은 amount - refund_amount.
+         회원권 = MEMBERSHIP+GROUP, 부가상품 = LOCKER+ITEM. -->
+    <select id="findMonthlyRevenue" resultType="map">
+        SELECT
+            COALESCE(SUM(CASE WHEN s.sale_date BETWEEN #{monthStart} AND #{baseDate}
+                               AND s.product_type IN ('MEMBERSHIP','GROUP') THEN s.amount - s.refund_amount END), 0) AS membership,
+            COALESCE(SUM(CASE WHEN s.sale_date BETWEEN #{monthStart} AND #{baseDate}
+                               AND s.product_type = 'PT' THEN s.amount - s.refund_amount END), 0) AS pt,
+            COALESCE(SUM(CASE WHEN s.sale_date BETWEEN #{monthStart} AND #{baseDate}
+                               AND s.product_type IN ('LOCKER','ITEM') THEN s.amount - s.refund_amount END), 0) AS extras,
+            COALESCE(SUM(CASE WHEN s.sale_date BETWEEN #{monthStart} AND #{baseDate}
+                               THEN s.amount - s.refund_amount END), 0) AS total,
+            COUNT(CASE WHEN s.sale_date BETWEEN #{monthStart} AND #{baseDate} THEN 1 END) AS saleCount,
+            COALESCE(SUM(CASE WHEN s.sale_date BETWEEN #{prevStart} AND #{prevEnd}
+                               THEN s.amount - s.refund_amount END), 0) AS prevTotal
+          FROM ${schema}sale s
+         WHERE s.gym_id = #{gymId}
+           AND s.sale_date BETWEEN #{prevStart} AND #{baseDate}
+    </select>
+
     <select id="findDataFreshness" resultType="map">
         SELECT (SELECT DATE_FORMAT(MAX(created_at),'%Y-%m-%d %H:%i')    FROM ${schema}users)             AS lastUser,
                (SELECT DATE_FORMAT(MAX(created_at),'%Y-%m-%d %H:%i')    FROM ${schema}membership)        AS lastMembership,
@@ -211,6 +231,41 @@
          WHERE ts.gym_id = #{gymId}
            AND ts.schedule_date = #{baseDate}
          ORDER BY ts.start_time, ts.trainer_id
+    </select>
+
+    <!-- 질문이 잦은 무료 회원(1-11, 2027-01-01). 날짜는 KST(운영 DB는 UTC). 운동 일수는 같은 기간 운동 기록이 있는 날 수. -->
+    <select id="findFrequentAskers" resultType="map">
+        SELECT q.memberId,
+               up.name       AS memberName,
+               up.contact    AS memberPhone,
+               q.questions,
+               DATE_FORMAT(q.lastAskedAt,'%Y-%m-%d') AS lastAskedDate,
+               (SELECT COUNT(DISTINCT er.record_date) FROM ${schema}exercise_records er
+                 WHERE er.user_id = q.memberId
+                   AND er.record_date BETWEEN #{fromDate} AND #{toDate}) AS workoutDays,
+               tm.trainer_id AS trainerId,
+               tup.name      AS trainerName
+          FROM (
+                SELECT mc.member_id AS memberId, COUNT(*) AS questions,
+                       MAX(CONVERT_TZ(cm.created_at,'+00:00','+09:00')) AS lastAskedAt
+                  FROM ${schema}chat_message cm
+                  JOIN ${schema}message_conversation mc ON mc.id = cm.conversation_id
+                 WHERE cm.sender_id = mc.member_id
+                   AND mc.category IN ('쪽지','기록')
+                   AND DATE(CONVERT_TZ(cm.created_at,'+00:00','+09:00')) BETWEEN #{fromDate} AND #{toDate}
+                 GROUP BY mc.member_id
+                HAVING COUNT(*) &gt;= #{minQuestions}
+               ) q
+          JOIN ${schema}users u      ON u.user_id = q.memberId AND u.role = 'MEMBER'
+          JOIN ${schema}user_gym ug  ON ug.user_id = q.memberId
+                                    AND ug.gym_id = #{gymId}
+                                    AND ug.is_active = 1
+                                    AND ug.status = 'APPROVED'
+          LEFT JOIN ${schema}user_profiles up  ON up.user_id = q.memberId
+          LEFT JOIN ${schema}trainer_members tm ON tm.member_id = q.memberId
+          LEFT JOIN ${schema}user_profiles tup ON tup.user_id = tm.trainer_id
+         WHERE (up.tier IS NULL OR up.tier = 'BASIC')
+         ORDER BY q.questions DESC, q.lastAskedAt DESC, q.memberId
     </select>
 
     <select id="findUnassignedMembers" resultType="map">

@@ -25,6 +25,22 @@ public interface ReportPreviewMapper {
     /** 조회 대상 지점 이름 — 어느 지점 데이터를 보고 있는지 화면에 표시하기 위함. */
     String findGymName(@Param("schema") String schema, @Param("gymId") Long gymId);
 
+    /** 이번 달 1일~기준일 매출(환불 차감)과 지난달 같은 기간 합계 — 매출 관리(SaleMapper.revenueStats)와 같은 계산. */
+    Map<String, Object> findMonthlyRevenue(@Param("schema") String schema, @Param("gymId") Long gymId,
+                                           @Param("monthStart") java.time.LocalDate monthStart,
+                                           @Param("baseDate") java.time.LocalDate baseDate,
+                                           @Param("prevStart") java.time.LocalDate prevStart,
+                                           @Param("prevEnd") java.time.LocalDate prevEnd);
+
+    /**
+     * 질문이 잦은 무료 회원(메인 사이트 개편 검토 1-11). 질문 = 회원이 트레이너 대화방(쪽지·기록)에 보낸
+     * 메시지 — 앱의 피드백 요청 쪽지 포함, 원포인트 신청 대화방 제외. 무료 = tier가 비었거나 BASIC.
+     */
+    List<Map<String, Object>> findFrequentAskers(@Param("schema") String schema, @Param("gymId") Long gymId,
+                                                 @Param("fromDate") java.time.LocalDate fromDate,
+                                                 @Param("toDate") java.time.LocalDate toDate,
+                                                 @Param("minQuestions") int minQuestions);
+
     /** 데이터 신선도(덤프 기준일 파악용) — 각 테이블의 최종 기록 시각. */
     Map<String, Object> findDataFreshness(@Param("schema") String schema);
 

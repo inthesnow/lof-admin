@@ -138,6 +138,13 @@ public class ReportPreviewService {
         List<Map<String, Object>> lessons    = mapper.findScheduledLessons(schema, gymId, baseDate);
         List<Map<String, Object>> unassigned = mapper.findUnassignedMembers(schema, gymId);
         List<Map<String, Object>> holds      = mapper.findHoldMembers(schema, gymId, baseDate);
+        // 질문이 잦은 무료 회원 — 집계 구간과 무관하게 기준일까지 최근 30일(1-11 결정).
+        List<Map<String, Object>> frequentAskers = mapper.findFrequentAskers(schema, gymId,
+                baseDate.minusDays(ASK_WINDOW_DAYS - 1), baseDate, ASK_MIN_QUESTIONS);
+        for (Map<String, Object> a : frequentAskers) {
+            double perWeek = toLong(a.get("workoutDays")) * 7.0 / ASK_WINDOW_DAYS;
+            a.put("workoutsPerWeek", Math.round(perWeek * 10) / 10.0);
+        }
 
         List<Map<String, Object>> ptEstimates = estimatePtDepletion(ptRows, rangeType);
 
@@ -171,11 +178,15 @@ public class ReportPreviewService {
         out.put("lessons", lessons);
         out.put("unassigned", unassigned);
         out.put("holds", holds);
+        out.put("frequentAskers", frequentAskers);
+        out.put("askWindowDays", ASK_WINDOW_DAYS);
+        out.put("askMinQuestions", ASK_MIN_QUESTIONS);
         List<Map<String, Object>> todos = buildTodoPreview(
                 trainers, ptEstimates, unassigned, todoTemplateMapper.findEnabledByGym(gymId));
         applyTodoChecks(todos, gymId, baseDate);
         out.put("todos", todos);
         out.put("unavailable", unavailableSections());
+        out.put("revenue", monthlyRevenue(gymId, baseDate));
         // 회원별 최근 상담 기록 — 후보 명단에 '최근 거절'·'재연락' 표시를 얹는다(결정 D5: 거절해도
         // 후보에서 빼지 않고 표시만). 앱 세션은 자기 담당 회원 것만 받는다.
         out.put("contactLatest", contactService.latestPerMember(gymId,
@@ -185,6 +196,24 @@ public class ReportPreviewService {
             scopeToTrainer(out, scopeTrainerId);
         }
         return out;
+    }
+
+    /**
+     * 이번 달 1일~기준일 매출과 지난달 같은 기간(지난달 1일~같은 날짜, 그달 말일을 넘지 않게) 합계.
+     * 기간 선택(일간·주간·월간)과 무관하게 항상 기준일이 속한 달이다.
+     */
+    Map<String, Object> monthlyRevenue(Long gymId, LocalDate baseDate) {
+        LocalDate monthStart = baseDate.withDayOfMonth(1);
+        LocalDate prevStart = monthStart.minusMonths(1);
+        LocalDate prevEnd = prevStart.withDayOfMonth(
+                Math.min(baseDate.getDayOfMonth(), prevStart.lengthOfMonth()));
+        Map<String, Object> rev = new LinkedHashMap<>(
+                nz(mapper.findMonthlyRevenue(schema, gymId, monthStart, baseDate, prevStart, prevEnd)));
+        rev.put("monthStart", monthStart.toString());
+        rev.put("monthEnd", baseDate.toString());
+        rev.put("prevStart", prevStart.toString());
+        rev.put("prevEnd", prevEnd.toString());
+        return rev;
     }
 
     /**
@@ -208,8 +237,11 @@ public class ReportPreviewService {
         retainTrainer(out, "ptEstimates", trainerId);
         retainTrainer(out, "lessons", trainerId);
         retainTrainer(out, "todos", trainerId);
+        retainTrainer(out, "frequentAskers", trainerId);
         out.put("unassigned", List.of());
         out.put("holds", List.of());
+        // 지점 매출은 지점 관리자용 — 트레이너 리포트(앱 포함)에는 싣지 않는다.
+        out.remove("revenue");
 
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("approvedMembers", me == null ? 0L : toLong(me.get("assignedByTm")));
@@ -257,6 +289,10 @@ public class ReportPreviewService {
     public static String todoCheckOwner(String trainerId) {
         return (trainerId == null || trainerId.isBlank()) ? GYM_SCOPE_OWNER : trainerId;
     }
+
+    /** 질문이 잦은 무료 회원 — 최근 30일, 2회 이상(2027-01-01 사용자 결정, 무료 질문 월 2회와 같은 선). */
+    static final int ASK_WINDOW_DAYS = 30;
+    static final int ASK_MIN_QUESTIONS = 2;
 
     /** 지점 공통 TODO의 소유자 키 — 실제 user_id와 겹치지 않도록 밑줄 두 개로 감쌌다. */
     public static final String GYM_SCOPE_OWNER = "__GYM__";
