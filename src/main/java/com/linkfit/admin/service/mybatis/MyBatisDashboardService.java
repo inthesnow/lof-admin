@@ -86,7 +86,9 @@ public class MyBatisDashboardService implements DashboardService {
 
     @Override
     public Map<String, Object> routineComplianceStats(int days, Long gymId) {
-        Map<String, Object> result = dashboardMapper.routineComplianceStats(days, gymId);
+        // 운영 DB는 UTC라 오늘 날짜는 KST로 Java에서 계산해 넘긴다.
+        LocalDate today = LocalDate.now(java.time.ZoneId.of("Asia/Seoul"));
+        Map<String, Object> result = dashboardMapper.routineComplianceStats(today.minusDays(days), today, gymId);
         return result != null ? result : Map.of("assigned", 0, "completed", 0);
     }
 

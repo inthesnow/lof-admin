@@ -153,6 +153,7 @@
                 </div>
             </div>
             <div class="donut-desc" id="routineDesc" style="color:var(--text-muted); font-size:12px">-명 / -명</div>
+            <div class="donut-desc" style="color:var(--text-muted); font-size:11px">기간 안에 추천 루틴을 받은 회원 중 루틴으로 운동한 회원</div>
         </div>
 
         <!-- 피드백 대기 건수 -->
@@ -283,7 +284,7 @@ async function loadRoutineDonut() {
         const pct = assigned > 0 ? Math.round(completed / assigned * 100) : 0;
 
         document.getElementById('routinePct').textContent = pct + '%';
-        document.getElementById('routineDesc').textContent = `${completed.toLocaleString()}명 / ${assigned.toLocaleString()}명`;
+        document.getElementById('routineDesc').textContent = `완료 ${completed.toLocaleString()}명 / 루틴 대상 ${assigned.toLocaleString()}명`;
 
         const ctx = document.getElementById('routineDonut').getContext('2d');
         if (routineDonut) routineDonut.destroy();

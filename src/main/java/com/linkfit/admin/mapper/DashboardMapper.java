@@ -22,5 +22,7 @@ public interface DashboardMapper {
     Map<String, Object> frozenStats(@Param("date") String date);
 
     Long countAppActiveMembers(@Param("days") int days, @Param("gymId") Long gymId);
-    Map<String, Object> routineComplianceStats(@Param("days") int days, @Param("gymId") Long gymId);
+    Map<String, Object> routineComplianceStats(@Param("fromDate") java.time.LocalDate fromDate,
+                                               @Param("toDate") java.time.LocalDate toDate,
+                                               @Param("gymId") Long gymId);
 }

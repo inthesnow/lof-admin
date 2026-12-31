@@ -163,21 +163,62 @@
     <!-- 루틴 이행률: 담당 트레이너가 배정된 회원(분모) 중 최근 N일 내
          추천 루틴 기준 운동기록을 남긴 회원(분자). trainer_members/exercise_records엔
          gym_id가 없어(users 기준) user_gym으로 소속 지점만 필터링 -->
+    <!-- 루틴 이행률(메인 사이트 개편 검토 1-10, 2027-01-01).
+         분모 = 기간 안에 만들어지거나 다시 노출된 추천 루틴의 대상이었던 회원.
+         대상 판정은 lof-backend RoutineMapper.findRecommended와 같다(담당 트레이너 = user_profiles.trainer_id,
+         개별 지정 / 대상 미지정 = 담당 전원 / 그룹 필터). 그쪽 규칙을 바꾸면 여기도 같이 고칠 것.
+         분자 = 그 회원 중 기간 안에 추천 루틴으로 운동 기록을 남긴 회원. -->
+    <sql id="routineTargetsMember">
+        (
+          ((r.target_type = 'individual' OR r.target_type = 'both') AND (
+              NOT EXISTS (SELECT 1 FROM routine_target_members rt WHERE rt.routine_id = r.id)
+              OR EXISTS (SELECT 1 FROM routine_target_members rt WHERE rt.routine_id = r.id AND rt.member_id = up.user_id)
+          ))
+          OR ((r.target_type = 'group' OR r.target_type = 'both') AND (
+              (r.filter_member_types IS NULL OR r.filter_member_types = ''
+                   OR FIND_IN_SET(CASE tm.member_type WHEN 'ONE_POINT' THEN '원포인트' ELSE tm.member_type END,
+                                  r.filter_member_types) &gt; 0)
+              AND (r.filter_genders IS NULL OR r.filter_genders = ''
+                   OR FIND_IN_SET(up.gender, r.filter_genders) &gt; 0)
+              AND (r.filter_age_groups IS NULL OR r.filter_age_groups = ''
+                   OR (up.birth_date IS NOT NULL AND FIND_IN_SET(
+                       CASE
+                           WHEN TIMESTAMPDIFF(YEAR, up.birth_date, CURDATE()) &lt; 20 THEN '10대'
+                           WHEN TIMESTAMPDIFF(YEAR, up.birth_date, CURDATE()) &lt; 30 THEN '20대'
+                           WHEN TIMESTAMPDIFF(YEAR, up.birth_date, CURDATE()) &lt; 40 THEN '30대'
+                           ELSE '40대~'
+                       END, r.filter_age_groups) &gt; 0))
+              AND (r.filter_exercise_purposes IS NULL OR r.filter_exercise_purposes = ''
+                   OR EXISTS (SELECT 1 FROM user_exercise_purposes uep
+                              WHERE uep.user_id = up.user_id
+                                AND FIND_IN_SET(uep.purpose, r.filter_exercise_purposes) &gt; 0))
+              AND (r.filter_medical_conditions IS NULL OR r.filter_medical_conditions = ''
+                   OR EXISTS (SELECT 1 FROM user_medical_history umh
+                              WHERE umh.user_id = up.user_id
+                                AND FIND_IN_SET(umh.diagnosis, r.filter_medical_conditions) &gt; 0))
+          ))
+        )
+    </sql>
     <select id="routineComplianceStats" resultType="map">
-        SELECT
-            (SELECT COUNT(DISTINCT tm.member_id) FROM trainer_members tm
-               JOIN user_gym ug ON ug.user_id = tm.member_id AND ug.gym_id = #{gymId} AND ug.is_active = 1
-            ) AS assigned,
-            (SELECT COUNT(DISTINCT er.user_id)
-               FROM exercise_records er
-               JOIN user_gym ug ON ug.user_id = er.user_id AND ug.gym_id = #{gymId} AND ug.is_active = 1
-              WHERE er.recommended_routine_id IS NOT NULL
-                AND er.record_date >= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
-                AND er.user_id IN (
-                    SELECT tm2.member_id FROM trainer_members tm2
-                      JOIN user_gym ug2 ON ug2.user_id = tm2.member_id AND ug2.gym_id = #{gymId} AND ug2.is_active = 1
-                )
-            ) AS completed
+        WITH planned AS (
+            SELECT DISTINCT up.user_id
+              FROM user_profiles up
+              JOIN user_gym ug ON ug.user_id = up.user_id AND ug.gym_id = #{gymId} AND ug.is_active = 1
+              JOIN routines r  ON r.trainer_id = up.trainer_id
+              LEFT JOIN trainer_members tm ON tm.trainer_id = r.trainer_id AND tm.member_id = up.user_id
+             WHERE r.is_visible = 1
+               AND DATE(CONVERT_TZ(COALESCE(r.republished_at, r.created_at), '+00:00', '+09:00'))
+                   BETWEEN #{fromDate} AND #{toDate}
+               AND <include refid="routineTargetsMember"/>
+        )
+        SELECT COUNT(*) AS assigned,
+               COALESCE(SUM(EXISTS (
+                   SELECT 1 FROM exercise_records er
+                    WHERE er.user_id = p.user_id
+                      AND er.recommended_routine_id IS NOT NULL
+                      AND er.record_date BETWEEN #{fromDate} AND #{toDate}
+               )), 0) AS completed
+          FROM planned p
     </select>
 
 </mapper>
