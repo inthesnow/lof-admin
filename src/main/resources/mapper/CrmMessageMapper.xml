@@ -139,6 +139,14 @@
             AND NOT EXISTS (SELECT 1 FROM membership ms WHERE ms.user_id = u.user_id
                              AND ms.status IS NULL AND ms.end_date >= CURDATE())
         </if>
+        <!-- 만료 예정(2026-12-31) — '만료 및 예정 회원 관리'(ReRegistrationMapper의 me)와 같은 기준:
+             가장 늦은 이용권 만료일(PT 제외 — PT는 10년 뒤 자리표시 날짜라 넣으면 영원히 유효로 보인다)이
+             오늘~30일 이내. 락커·운동복만 곧 끝나는 회원은 회원권이 남아 있으면 들어가지 않는다. -->
+        <if test="validity == 'expiring'">
+            AND (SELECT MAX(ms.end_date) FROM membership ms
+                  WHERE ms.user_id = u.user_id AND ms.type != 'PT')
+                BETWEEN CURDATE() AND DATE_ADD(CURDATE(), INTERVAL 30 DAY)
+        </if>
     </sql>
 
     <select id="findBroadcastTargets" resultType="string">
