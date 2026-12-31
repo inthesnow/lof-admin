@@ -12,4 +12,6 @@ public interface ConsultService {
     Consult saveExisting(Consult consult, Long gymId);
     Consult update(Long id, Consult consult, Long gymId);
     void delete(Long id, Long gymId);
+    long countAppRequests(Long gymId);
+    boolean updateResult(Long id, String result, String staffName, Long gymId);
 }

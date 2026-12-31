@@ -18,6 +18,9 @@ public interface ConsultMapper {
     void insert(@Param("consult") Consult consult, @Param("gymId") Long gymId);
     void update(@Param("consult") Consult consult, @Param("gymId") Long gymId);
     void delete(@Param("id") Long id, @Param("gymId") Long gymId);
+    long countAppRequests(@Param("gymId") Long gymId);
+    int updateResult(@Param("id") Long id, @Param("result") String result,
+                     @Param("staffName") String staffName, @Param("gymId") Long gymId);
     Map<String, Object> countStats(@Param("date") String date, @Param("period") String period,
                                    @Param("gymId") Long gymId);
 }

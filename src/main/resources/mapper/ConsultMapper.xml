@@ -30,13 +30,16 @@
          상단 통계(countStats)는 consult만 센다 — 신규/기존 상담 건수의 의미를 바꾸지 않기 위함. -->
     <sql id="mergedRows">
         SELECT * FROM (
-            <if test="type == null or type == '' or type == 'NEW' or type == 'EXISTING'">
+            <if test="type == null or type == '' or type == 'NEW' or type == 'EXISTING' or type == 'APP_REQUEST'">
             SELECT 'CONSULT' AS source, c.id, c.type, c.name, c.phone, c.gender, c.user_id,
                    c.interest, c.content, c.result, c.consult_date, c.staff_id, c.staff_name,
                    NULL AS next_contact_date, NULL AS remark
               FROM consult c
              WHERE c.gym_id = #{gymId}
-            <if test="type != null and type != ''">AND c.type = #{type}</if>
+            <choose>
+                <when test="type == 'APP_REQUEST'">AND c.result = 'APP_REQUEST'</when>
+                <when test="type != null and type != ''">AND c.type = #{type}</when>
+            </choose>
             </if>
             <if test="type == null or type == ''">UNION ALL</if>
             <if test="type == null or type == '' or type == 'CONTACT'">
@@ -92,6 +95,16 @@
     <delete id="delete">
         DELETE FROM consult WHERE id=#{id} AND gym_id=#{gymId}
     </delete>
+
+    <!-- 회원이 앱에서 신청하고(lof-backend ConsultRequestService) 아직 직원이 결과를 정하지 않은 건 — 사이드바 배지 -->
+    <select id="countAppRequests" resultType="long">
+        SELECT COUNT(*) FROM consult WHERE gym_id = #{gymId} AND result = 'APP_REQUEST'
+    </select>
+
+    <update id="updateResult">
+        UPDATE consult SET result = #{result}, staff_name = #{staffName}
+         WHERE id = #{id} AND gym_id = #{gymId}
+    </update>
 
     <select id="countStats" resultType="map">
         SELECT

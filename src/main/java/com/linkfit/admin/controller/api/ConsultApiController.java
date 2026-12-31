@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -37,6 +38,33 @@ public class ConsultApiController {
             "consults", consultService.findAll(type, yearMonth, page, size, gymId),
             "total", consultService.count(type, yearMonth, gymId)
         ));
+    }
+
+    // 앱에서 들어온 상담 신청 중 아직 결과를 정하지 않은 건수(사이드바 '상담 관리' 배지).
+    @GetMapping("/app-request-count")
+    public ApiResponse<Long> appRequestCount(@AuthenticationPrincipal CrmUserDetails principal) {
+        return ApiResponse.ok(consultService.countAppRequests(principal.getGymId()));
+    }
+
+    private static final Set<String> RESULTS = Set.of("REGISTERED", "PENDING", "NO_SHOW");
+
+    // 상담 결과만 바꾼다 — 앱 신청 건 처리용(이름·연락처 등 원래 내용은 그대로 둔다).
+    @PatchMapping("/{id}/result")
+    public ResponseEntity<ApiResponse<Void>> updateResult(@PathVariable Long id,
+                                                          @RequestBody Map<String, String> body,
+                                                          @AuthenticationPrincipal CrmUserDetails principal) {
+        String result = body.get("result");
+        if (!RESULTS.contains(result)) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("상담 결과를 선택해주세요."));
+        }
+        String staffName = body.get("staffName");
+        if (staffName != null && staffName.length() > 50) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("담당자 이름은 50자까지 입력할 수 있습니다."));
+        }
+        if (!consultService.updateResult(id, result, staffName, principal.getGymId())) {
+            return ResponseEntity.status(404).body(ApiResponse.error("상담 내역을 찾을 수 없습니다."));
+        }
+        return ResponseEntity.ok(ApiResponse.ok());
     }
 
     @GetMapping("/{id}")

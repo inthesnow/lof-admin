@@ -75,6 +75,7 @@
         <a th:href="@{/consults}"        th:classappend="${activePage == 'consults'}        ? ' active'" class="nav-item" data-category="consults">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg>
             상담 관리
+            <span class="nav-badge" id="consultAppRequests" style="display:none"></span>
         </a>
 
         <!--
@@ -658,6 +659,12 @@ function fabPhone(v) {
         const el = document.getElementById('gymRequestsPending');
         const count = j.data?.total ?? 0;
         if (el && count > 0) { el.textContent = count; el.style.display = 'inline'; }
+    }).catch(() => {});
+})();
+(function loadConsultAppRequests() {
+    fetch('/api/consults/app-request-count').then(r => r.json()).then(j => {
+        const el = document.getElementById('consultAppRequests');
+        if (el && j.data > 0) { el.textContent = j.data; el.style.display = 'inline'; }
     }).catch(() => {});
 })();
 (function loadUserInfo() {

@@ -63,6 +63,17 @@ public class MyBatisConsultService implements ConsultService {
     }
 
     @Override
+    public long countAppRequests(Long gymId) {
+        return consultMapper.countAppRequests(gymId);
+    }
+
+    @Override
+    public boolean updateResult(Long id, String result, String staffName, Long gymId) {
+        String name = staffName == null || staffName.isBlank() ? null : staffName.trim();
+        return consultMapper.updateResult(id, result, name, gymId) == 1;
+    }
+
+    @Override
     public void delete(Long id, Long gymId) {
         consultMapper.delete(id, gymId);
     }
