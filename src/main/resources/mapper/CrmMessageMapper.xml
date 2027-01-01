@@ -16,11 +16,14 @@
         <result property="isRead"       column="is_read"/>
         <result property="isNotice"     column="is_notice"/>
         <result property="parentId"     column="parent_id"/>
-        <result property="createdAt"    column="created_at"/>
+        <!-- 화면 표시용 KST 문자열. 운영 DB는 UTC(NOW()가 UTC)라 그대로 내보내면 9시간 이르게 보였다(2027-01-02).
+             DB 세션 시간대 → KST로 바꾸므로 로컬(KST DB)에서는 값이 그대로다. 정렬·비교는 원래 created_at으로 한다. -->
+        <result property="createdAt"    column="created_at_kst"/>
     </resultMap>
 
     <sql id="msgJoin">
         SELECT m.*,
+               DATE_FORMAT(CONVERT_TZ(m.created_at, @@session.time_zone, '+09:00'), '%Y-%m-%d %H:%i:%s') AS created_at_kst,
                COALESCE(sup.name, su.name, m.sender_id)   AS sender_name,
                COALESCE(rup.name, ru.name, m.receiver_id) AS receiver_name
           FROM crm_messages m
@@ -85,7 +88,7 @@
                  WHERE c2.gym_id = #{gymId} AND c2.sender_type = 'member' AND c2.sender_id = cm.sender_id
                    AND c2.receiver_type = 'admin'
                  ORDER BY c2.created_at DESC, c2.id DESC LIMIT 1) AS lastContent,
-               (SELECT c2.created_at FROM crm_messages c2
+               (SELECT DATE_FORMAT(CONVERT_TZ(c2.created_at, @@session.time_zone, '+09:00'), '%Y-%m-%d %H:%i:%s') FROM crm_messages c2
                  WHERE c2.gym_id = #{gymId} AND c2.sender_type = 'member' AND c2.sender_id = cm.sender_id
                    AND c2.receiver_type = 'admin'
                  ORDER BY c2.created_at DESC, c2.id DESC LIMIT 1) AS lastAt,

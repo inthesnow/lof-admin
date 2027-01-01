@@ -246,14 +246,21 @@
                tm.trainer_id AS trainerId,
                tup.name      AS trainerName
           FROM (
-                SELECT mc.member_id AS memberId, COUNT(*) AS questions,
-                       MAX(CONVERT_TZ(cm.created_at,'+00:00','+09:00')) AS lastAskedAt
-                  FROM ${schema}chat_message cm
-                  JOIN ${schema}message_conversation mc ON mc.id = cm.conversation_id
-                 WHERE cm.sender_id = mc.member_id
-                   AND mc.category IN ('쪽지','기록')
-                   AND DATE(CONVERT_TZ(cm.created_at,'+00:00','+09:00')) BETWEEN #{fromDate} AND #{toDate}
-                 GROUP BY mc.member_id
+                <!-- 질문 = 회원이 남긴 피드백 요청의 고유 ID(2027-01-02, 결정②).
+                     ① 운동 완료 피드백 요청 — exercise_feedback_surveys(기록당 1행, 같은 기록 재요청은 1건)
+                     ② 사진·영상 피드백 요청 — exercise_media_feedback_requests
+                     쪽지(chat_message)는 세지 않는다 — 원포인트 신청서·요청 안내 쪽지가 같은 대화방에 섞여 중복·오집계됐다. -->
+                SELECT r.memberId, COUNT(*) AS questions, MAX(r.askedAt) AS lastAskedAt
+                  FROM (
+                        SELECT er.user_id AS memberId, CONVERT_TZ(s.created_at,'+00:00','+09:00') AS askedAt
+                          FROM ${schema}exercise_feedback_surveys s
+                          JOIN ${schema}exercise_records er ON er.id = s.record_id
+                        UNION ALL
+                        SELECT mf.member_id, CONVERT_TZ(mf.requested_at,'+00:00','+09:00')
+                          FROM ${schema}exercise_media_feedback_requests mf
+                       ) r
+                 WHERE DATE(r.askedAt) BETWEEN #{fromDate} AND #{toDate}
+                 GROUP BY r.memberId
                 HAVING COUNT(*) &gt;= #{minQuestions}
                ) q
           JOIN ${schema}users u      ON u.user_id = q.memberId AND u.role = 'MEMBER'
